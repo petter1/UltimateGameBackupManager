@@ -60,6 +60,9 @@ each item is ticked off here (and gets its test log entry) when done.
    counts in place of the Mac), see the test log. #56 named 14 hacks after other games; fixed
    before merging. Found on the way, for later in M2: zips renamed to `.gba` are read as raw ROMs
    (9 files, #59), and `.7z` isn't read yet (read through 7-Zip since the fifth M2 pull request).
+9. ~~**M2, link to the release's entry** (#66)~~: done 2026-11-30 on Linux with gamestation
+   (the maintainer asked for it there instead of the Mac), see the test log. CI passed on all
+   three systems, macOS after a rerun (the first found no runner).
 
 **From ps5upload** (compared 2026-11-14): its tests have four layers, cheapest first, and the
 real-hardware one is one command (`npm run smoke:hardware`): it sends files of several sizes to a
@@ -232,6 +235,9 @@ online 3DS at once**, not one console per click.
   those only in the cloud, naming the files it can't read, and copying nothing when the files
   together are bigger than the drive's free space. Games already waiting in the task list are
   skipped (#36). Still open: a selection, a whole source folder.
+- Copying never takes macOS leftovers along (`._*` with the AppleDouble magic, `.DS_Store`,
+  `.Spotlight-V100`, `.fseventsd`, `.Trashes`, `.TemporaryItems`; see "macOS leftovers" in M5b),
+  neither to a drive nor into a library folder.
 - **From ps5upload** (compared 2026-11-14): a RAR, 7z or ZIP is unpacked on the way to the
   console or drive, nothing extracted to the computer's disk first; a job that won't fit is
   refused up front, counting what is already there (here: the drive's free space is checked, a
@@ -342,6 +348,27 @@ the SMDH, and there are no cartridge dumps in the collection, so GameTDB's 3DS l
 cartridge dumps (`.3ds`, `.cci`) are read. Still open: the app refreshing GameTDB's list, the
 link to the release's entry, artwork, descriptions.
 
+**Seventh pull request** (2026-11-13, branch `claude/m2-release-link`): the link to the release's
+entry. A ROM identified by checksum shows "libretro-database" next to "good dump"; it opens the
+release in its DAT on GitHub (libretro has no game pages; vcinject links the same way). The line
+can't be in the shipped lists (every new game upstream would move all lines after it, and a list
+update would change the whole file), so the check for newer lists notes the line of each game
+(`databases/<source>/<list>-lines.tsv`) whenever it downloads a DAT, and downloads a DAT again
+when that file is missing; until then the link opens the DAT at the top. No link for NES ROMs:
+GitHub doesn't show that DAT (3 MB). On the real collection the line was right for all 125
+identified ROMs. Still open: the app refreshing GameTDB's list, artwork, descriptions; a link
+for Wii and GameCube discs (the game info has the Redump name only by game ID, without disc and
+revision).
+
+**Eighth pull request** (2026-11-13, branch `claude/m2-gametdb-refresh`, on top of the seventh):
+the app refreshes GameTDB's Wii U list at the daily check. GameTDB sends no ETag and its version
+is the time of the request, so the list (about 80 KB) is downloaded at every check and kept in
+`databases/gametdb/wiiu.txt` only when its titles differ from the list in use and it is newer;
+only then the app says so ("GameTDB - Wii U (2026.11.13)"). Names from it apply from the next
+library scan (every start), since Wii U names are made by the scan. Tried 2026-11-13 on Linux:
+the check asked GameTDB, whose titles were the shipped ones, so nothing was kept or said. Still
+open: the build refreshing the snapshot, artwork, descriptions.
+
 ### M2b · Explain and repair bad dumps (M) – after M2
 
 Today the game info's "SHA1" button only says "Hash mismatch" (a dump's SHA-1 against the Redump
@@ -438,6 +465,16 @@ deletes files runs as a task (M1a) and shows a preview first.
 - **Clean up**: find duplicates (same checksum), empty folders, leftovers (`.part`, unpacked RAR
   caches, macOS `._` files), unidentified files; each as a list to review, nothing is deleted
   silently. Deleted files go to the system's trash where there is one.
+- **macOS leftovers on every system** (the maintainer, 2026-11-30): a drive or folder that was on
+  a Mac carries AppleDouble files (`._RUYP99.wbfs`, `._game.iso`, also `._<folder>`) and
+  `.DS_Store`, `.Spotlight-V100`, `.fseventsd`, `.Trashes`, `.TemporaryItems`. The scan already
+  skips names starting with a dot, but Dolphin and ES-DE list `._*.wbfs`/`._*.iso` as broken
+  games (93 of them in the Wii and GameCube folders on the maintainer's Linux computer, copied
+  from WiiGames). So the scan of a library or drive counts them and shows "N macOS leftovers",
+  and "Clean up" removes them on Linux and Windows too, not only through `dot_clean` on macOS
+  (the toolbox today). A `._` file is removed only when it starts with the AppleDouble magic
+  `00 05 16 07` (they are usually exactly 4096 bytes; size alone isn't enough), so a real game
+  file is never touched; the folders above only by their exact names.
 - **From vcinject** (compared 2026-11-10): *Zip* packs every unpacked ROM into its own .zip next
   to it (the original is deleted only after its zip was verified); *Names* renames identified ROMs
   to their release name; a ROM can be marked as *self-dumped*.
@@ -463,6 +500,68 @@ deletes files runs as a task (M1a) and shows a preview first.
 - From there: set the game's own rule, move a file to another source, mark one copy as the main one.
 - Saves come from the consoles (3DS M6, Wii M7, Wii U M8) and from save folders on drives
   and SD cards; until then the tab shows the save files found in the sources.
+
+### M5c · ES-DE as a target (M) – after M5b
+
+[ES-DE](https://es-de.org) (EmulationStation Desktop Edition) is one more device, like a drive:
+the app lays out and keeps the ROM folders ES-DE expects, and keeps ES-DE's own data clean (the
+maintainer, 2026-11-30). Builds on identified games (M2) and the layouts of M5b.
+
+**Folder structure**
+- ES-DE is added in My Consoles with its data folder (`~/ES-DE`); the app reads
+  `settings/es_settings.xml` (`ROMDirectory`) and `custom_systems/es_systems.xml` besides
+  ES-DE's own `es_systems.xml`, for the systems' folder names (`gb`, `gbc`, `gba`, `nds`, `n64`,
+  `nes`, `snes`, `wii`, `gc`, `switch` …) and the file extensions each one accepts.
+- It creates the system folders that are missing and puts games into the right one, copied,
+  moved or linked (as a task with a preview, M1a/M5b). A system folder that is a symlink to a
+  library folder stays one (the maintainer's setup: `ROMDirectory` `~/Games/Retro` with
+  `wii` → `~/Games/Wii`, `gc` → `~/Games/GameCube`, `switch` → a Switch folder elsewhere).
+- It names what ES-DE would show wrongly: files whose extension the system doesn't accept, Wii
+  discs split into `.wbfs` + `.wbf1` (ES-DE must list only the `.wbfs`), macOS leftovers (M5b),
+  and games that ES-DE shows by folder and game ID until they are scraped (`Title [ID]/ID.wbfs`)
+  – those get their name from M2 written into the gamelist.
+
+**Clean up ES-DE's data**
+- The gamelists (`gamelists/<system>/gamelist.xml`): entries for files that are gone are removed,
+  paths that moved are corrected (found by checksum or game ID), duplicates merged. The
+  `<alternativeEmulator>` block at the top (the emulator chosen per system) and every field ES-DE
+  or the user wrote stay as they are.
+- The media (`downloaded_media/<system>/<type>/`): files that belong to no game any more are
+  listed and removed, files named after an old path are renamed to the new one.
+- Like every clean-up in M5b: a list to review first, a log, nothing deleted silently; ES-DE is
+  not running while its files are written (the app asks to close it).
+
+**Scraping together, not twice** (the maintainer, 2026-11-30)
+- The scraper stays in ES-DE (its ScreenScraper account and all); the app doesn't build one.
+- App → ES-DE: what the app already knows by game ID (GameTDB for Wii and GameCube, M2's
+  databases and artwork for the rest) is written in ES-DE's format, so ES-DE needn't scrape those
+  games: `gamelists/<system>/gamelist.xml` with `name`, `desc`, `releasedate`
+  (`YYYYMMDDT000000`), `developer`, `publisher`, `genre`, `players`, `rating` (0.0–1.0), and
+  media in `downloaded_media/<system>/<covers|3dboxes|screenshots|titlescreens|marquees|…>/`
+  named after the ROM file without its extension. A game in its own folder (`Title [ID]/ID.wbfs`)
+  is a `<folder>` entry in ES-DE's gamelist (path `./wbfs/Title [ID]`), its media named after the
+  folder (`Title [ID].png`); seen in the maintainer's gamelists. Fields and media ES-DE already
+  has are kept, replacing them only after asking; the `<alternativeEmulator>` block is never
+  touched.
+- ES-DE → app: what ES-DE has scraped (gamelist and media) is shown in the library (M2's covers,
+  M4's game view) instead of being downloaded again.
+- **Games in their own folder** (found 2026-11-30 on the maintainer's computer): ES-DE's scraper
+  searches by file name, so `Title [ID]/game.iso` became "GameCube - 2 Games in 1: SpongeBob …"
+  and `Title [ID]/ID.wbfs` games like "Wii Play" or "Rango", while the `<folder>` entries (the
+  folder's name) were nearly all right. Fixed by hand that day; the app does the same:
+  1. Every game folder gets `<folderlink>ID.wbfs</folderlink>` (or `game.iso`), relative to the
+     folder; ES-DE joins it to the folder's path, and opening the folder starts the game.
+  2. The game file's entry gets the folder's metadata (ES-DE's docs ask for it, so collections
+     like "Last played" look right); a second disc gets "(Disc 2)" added to the name.
+  3. The file's media (`<type>/<folder path>/<stem>.png`) are copies of the folder's media
+     (`<type>/<folder path>.png`).
+  4. `<nomultiscrape>true</nomultiscrape>` on every game file in a linked folder, and on folders
+     the scraper doesn't know (hacks like Wiimms MKW, Newer Summer Sun), so the next multi-scrape
+     doesn't undo it.
+  5. A hack folder that wasn't scraped gets a `<folder>` entry named after the folder without its
+     `[ID]` (or by M2, when the database knows the ID).
+  Entries for files that are gone (old `._game.iso`) are removed, as in the clean-up above.
+- Written only while ES-DE is closed, as above.
 
 ### M1b · Prepare SD cards and drives (M) – after M5b, before M6a
 
@@ -725,6 +824,67 @@ its own.
   with an HTTP API, a web UI and the same UI as desktop app (Tauri) and as Android and iPhone app,
   a Docker image with a compose file, several devices on one engine at once, 21 languages.
 
+### M10 · PlayStation 5 through ps5upload's helper (L) – later, Nintendo first
+
+The PS5 as one more device (the maintainer, 2026-11-14), not a fork of ps5upload. Looked at on
+2026-11-14 in ps5upload at 583cb971 and AVA1 1.0.10; nothing built yet.
+
+**What is there to take over**
+- **AVA1** (<https://github.com/phantomptr/ava1>, `ava1` on crates.io, MIT OR Apache-2.0, by
+  phantomptr): the protocol every ps5upload transfer uses, a library of its own that doesn't
+  depend on ps5upload. Up to 8 parallel lanes, a journal on the receiver so a dropped connection
+  or a restart carries on, every file checked with BLAKE3, Noise and ChaCha20-Poly1305, pairing
+  with a short code the console shows. The Rust crate is client and node (on tokio); the C
+  library (`c/`, 16,000 lines, C11, POSIX threads and sockets, a platform layer of six
+  functions) is the node, which runs on the PS5.
+- **ps5upload's helper** on the console (its payload, GPL-3.0): the AVA1 node on port 9120 plus
+  ps5upload's own methods (`protocol/ps5upload-ava1/app.toml`, `MGMT_METHODS.md`): files, games,
+  packages, saves, power. The client's codecs are generated from `app.toml` with `ava1-gen`.
+  ps5upload's client (`engine/crates/ps5upload-ava1`, 17,800 lines) leans on its core crate in
+  111 places, so it is the reference, not something to copy whole.
+
+**Steps, each usable**
+1. **Find and pair** (M): the `ava1` crate in the core, on its own tokio runtime next to the
+   app's smol; a PS5 that already runs ps5upload's helper (started by ps5upload or an
+   autoloader) is added by address in My Consoles, paired with the code it shows, and shows its
+   node info. Identity and peers in the data folder, as ps5upload keeps them.
+2. **What is on it** (M): ps5upload's generated codecs (`app_gen.rs`, regenerated from its
+   `app.toml`) and the few methods needed: volumes and free space, the installed games; shown
+   like a console's titles.
+3. **Send a game** (M–L): a folder or file as a task with AVA1's `send_job`: resumed after a
+   drop, verified, refused when it won't fit. ps5upload's `upload.rs` and `space.rs` as the
+   reference.
+4. **Start the helper** (M): send ps5upload's helper ELF to the console's ELF loader (port
+   9021), stamped with this app's key (AVA1's trust slot), so ps5upload isn't needed at all.
+   The helper comes from ps5upload's release, not built here; its version and `app.toml` have
+   to match, so the app pins one release and says so.
+5. Later: install packages, saves, the library grouping PS5 games with the rest (M4).
+
+**Open**
+- **Nobody here has a PS5** (the maintainer, 2026-11-14), so this milestone waits and the
+  Nintendo consoles come first. How it is tested when its time comes:
+  - Steps 1 and 3 (pairing, sending, resuming after a cut connection, verification) against
+    AVA1's own node on the computer (the Rust node of the `ava1` crate, or its C example node
+    `examples/c/node.c`), in the tests and by hand; AVA1's `ava1-chaos` proxy cuts and damages
+    the connection on purpose.
+  - Steps 2 and 4 (ps5upload's methods, starting the helper through the ELF loader) need a real
+    jailbroken PS5: built against ps5upload's schema and its test vectors, shipped marked
+    "untested on a console", and tried by someone who has one (a test log entry then); listed
+    under "Waiting for the Mac" as needing hardware the maintainer doesn't have.
+  - Until then only what the Nintendo side needs is taken from ps5upload (the "From ps5upload"
+    items of M1a, M1a+, M1c and M2).
+- **Keeping up with ps5upload**: what is taken over is checked against ps5upload from time to
+  time and its fixes are brought over (the commit it was taken at is noted in the file's header
+  and in `third_party/README.md`).
+- `ava1` needs `ring`; whether the Windows XP build (`i686-win7`, "legacy") can have it, or the
+  PS5 is left out there.
+- ps5upload releases almost daily: how often the pinned helper is moved.
+- **Resuming elsewhere**: AVA1 is between two devices on a network, so it doesn't help copies
+  to a drive; those get their own resume (compare sizes, verify), as M1a says. For the 3DS the C
+  node could replace vcinject Link's own protocol (resume, verification and encryption for
+  free), if libctru's threads, sockets and memory carry it – to try with devkitPro, and part of
+  the decision about vcinject Link 14.
+
 ## Open questions
 
 - How large the database snapshot gets, and whether it needs Git LFS: the No-Intro lists of six
@@ -751,9 +911,9 @@ its own.
   large (about 15 MB of Rust, 30 MB of TypeScript) and released almost daily (30 releases in the
   week to 2026-11-13), so a fork falls behind at once or costs a merge every day; this app's UI
   would be rewritten in TypeScript; TinyWiiBackupManager's code is GPL-3.0-only, so it can't go
-  upstream. The other way round looks cheaper: the PS5 as one more device here, talking AVA1
-  (ps5upload's protocol, its own repository `phantomptr/ava1`) to ps5upload's payload, and
-  ps5upload's ideas taken over (marked "From ps5upload" above).
+  upstream. Decided 2026-11-14 (the maintainer): no fork. The PS5 becomes one more device here
+  (M10), ps5upload's ideas and code are taken over with credits (marked "From ps5upload" above;
+  first #74, RAR and 7z without 7-Zip), and the core is built without iced (M9).
 - vcinject Link (M1, M6): where its next version is developed – in vcinject's `companion/` as
   until now, or moved here and renamed for the protocol's `ugbm?` discovery – and whether vcinject
   itself goes on next to this app or only as the injector's sidecar.
