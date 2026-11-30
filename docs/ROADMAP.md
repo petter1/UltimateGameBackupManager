@@ -53,8 +53,9 @@ each item is ticked off here (and gets its test log entry) when done.
 9. ~~**M2, link to the release's entry** (#66)~~: done 2026-11-30 on Linux with gamestation
    (the maintainer asked for it there instead of the Mac), see the test log. CI passed on all
    three systems, macOS after a rerun (the first found no runner).
-10. ~~**M2, box art in the library** (#67 and #69)~~: done 2026-11-30 on Linux with gamestation
-   (the maintainer looked through GBA in the library), see the test log.
+10. ~~**M2, box art in the library** (#67, #69 and #71)~~: done 2026-11-30 on Linux with
+   gamestation (the maintainer looked through GBA in the library, as cards and as a table), see
+   the test log.
 
 **From ps5upload** (compared 2026-11-14): its tests have four layers, cheapest first, and the
 real-hardware one is one command (`npm run smoke:hardware`): it sends files of several sizes to a
@@ -363,6 +364,26 @@ open: title screens and logos, the game info showing them larger, Wii and GameCu
 library (GameTDB's covers, as the drive's games have), RetroGamesNexus for hacks, a first
 download of all covers with progress, descriptions.
 
+**Tenth pull request** (2026-11-13, branch `claude/m2-library-cards`, on top of the ninth): the
+library takes the design of the games on the drive (the maintainer's wish): as a grid, cards of
+169.5 pixels exactly as `game_card` (tag, game ID or a 3DS title ID's unique half or a ROM's
+serial, size; the cover 96 pixels high, the platform's icon when there is none; the title;
+"Info", the release in libretro-database, then "Copy to drive", a check mark where the game is
+already, or "Show in its folder"); as a table, a row per item with the same buttons. Grid or
+table is the drive's setting (`view_as`); the search is the drive's search bar. "Info" opens a
+window like the game info (`src/ui/modals/library_info.rs`): title, path, system, kind, size,
+ID, the database's verdict, CRC32 and SHA-1, copies, where it is, the cover 200 pixels high,
+the release's link and "Copy to drive". The cards, rows, grid and table are one component for both pages
+(`src/ui/components/game_list.rs`); `game_card` and `game_row` of the drive's games use it too. Sizes in the lists always have
+one decimal (`src/util/size.rs`), and a card shows ID and size on two lines, so all are the same
+height. The flat box art is shown as a box seen at an angle, like GameTDB's `cover3D` of the
+drive's games (the maintainer's wish): `src/library/box3d.rs` puts the front in perspective and
+a darker spine (the picture's left edge, the silver strip of a GBA box) on the left, with a
+transparent background, when the library loads (in the background, from the kept JPEGs first,
+so also without a network); kept as PNGs the boxes were 17 MB for 125, so they aren't kept. Seen on the maintainer's Linux computer with the real
+collection, both views and the info window; this is the "game info showing them larger" of the
+ninth pull request's open points, for ROMs.
+
 ### M2b · Explain and repair bad dumps (M) – after M2
 
 Today the game info's "SHA1" button only says "Hash mismatch" (a dump's SHA-1 against the Redump
@@ -539,22 +560,6 @@ maintainer, 2026-11-30). Builds on identified games (M2) and the layouts of M5b.
   touched.
 - ES-DE → app: what ES-DE has scraped (gamelist and media) is shown in the library (M2's covers,
   M4's game view) instead of being downloaded again.
-- **Games in their own folder** (found 2026-11-30 on the maintainer's computer): ES-DE's scraper
-  searches by file name, so `Title [ID]/game.iso` became "GameCube - 2 Games in 1: SpongeBob …"
-  and `Title [ID]/ID.wbfs` games like "Wii Play" or "Rango", while the `<folder>` entries (the
-  folder's name) were nearly all right. Fixed by hand that day; the app does the same:
-  1. Every game folder gets `<folderlink>ID.wbfs</folderlink>` (or `game.iso`), relative to the
-     folder; ES-DE joins it to the folder's path, and opening the folder starts the game.
-  2. The game file's entry gets the folder's metadata (ES-DE's docs ask for it, so collections
-     like "Last played" look right); a second disc gets "(Disc 2)" added to the name.
-  3. The file's media (`<type>/<folder path>/<stem>.png`) are copies of the folder's media
-     (`<type>/<folder path>.png`).
-  4. `<nomultiscrape>true</nomultiscrape>` on every game file in a linked folder, and on folders
-     the scraper doesn't know (hacks like Wiimms MKW, Newer Summer Sun), so the next multi-scrape
-     doesn't undo it.
-  5. A hack folder that wasn't scraped gets a `<folder>` entry named after the folder without its
-     `[ID]` (or by M2, when the database knows the ID).
-  Entries for files that are gone (old `._game.iso`) are removed, as in the clean-up above.
 - Written only while ES-DE is closed, as above.
 
 ### M1b · Prepare SD cards and drives (M) – after M5b, before M6a
