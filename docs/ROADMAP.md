@@ -499,6 +499,22 @@ maintainer, 2026-11-30). Builds on identified games (M2) and the layouts of M5b.
 - Like every clean-up in M5b: a list to review first, a log, nothing deleted silently; ES-DE is
   not running while its files are written (the app asks to close it).
 
+**Scraping together, not twice** (the maintainer, 2026-11-30)
+- The scraper stays in ES-DE (its ScreenScraper account and all); the app doesn't build one.
+- App → ES-DE: what the app already knows by game ID (GameTDB for Wii and GameCube, M2's
+  databases and artwork for the rest) is written in ES-DE's format, so ES-DE needn't scrape those
+  games: `gamelists/<system>/gamelist.xml` with `name`, `desc`, `releasedate`
+  (`YYYYMMDDT000000`), `developer`, `publisher`, `genre`, `players`, `rating` (0.0–1.0), and
+  media in `downloaded_media/<system>/<covers|3dboxes|screenshots|titlescreens|marquees|…>/`
+  named after the ROM file without its extension. A game in its own folder (`Title [ID]/ID.wbfs`)
+  is a `<folder>` entry in ES-DE's gamelist (path `./wbfs/Title [ID]`), its media named after the
+  folder (`Title [ID].png`); seen in the maintainer's gamelists. Fields and media ES-DE already
+  has are kept, replacing them only after asking; the `<alternativeEmulator>` block is never
+  touched.
+- ES-DE → app: what ES-DE has scraped (gamelist and media) is shown in the library (M2's covers,
+  M4's game view) instead of being downloaded again.
+- Written only while ES-DE is closed, as above.
+
 ### M1b · Prepare SD cards and drives (M) – after M5b, before M6a
 
 A wizard in My Consoles ("Prepare an SD card or drive") that makes a card or disk ready for a
