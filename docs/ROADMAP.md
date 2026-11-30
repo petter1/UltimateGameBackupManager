@@ -50,15 +50,12 @@ each item is ticked off here (and gets its test log entry) when done.
    counts in place of the Mac), see the test log. #56 named 14 hacks after other games; fixed
    before merging. Found on the way, for later in M2: zips renamed to `.gba` are read as raw ROMs
    (9 files, #59), and `.7z` isn't read yet (read through 7-Zip since the fifth M2 pull request).
-9. **M2, link to the release's entry** (#66, merged only after this test): with the real
-   collection and a network, start the app once (the check for newer lists notes the lines), then
-   click "libretro-database" next to a good dump, e.g. a GBA game: the browser opens the DAT on
-   GitHub at that release's `game (` block. A NES ROM has no link. Test log entry; the macOS CI
-   runner was missing for this pull request (2026-11-13), so this test is its macOS run too.
-10. **M2, box art in the library** (#67 and the artwork pull request on top of it): after a scan
-   with a network the ROMs of the older consoles show their box art in place of the platform's
-   icon (look through GBA in the library, as cards and as a table); it looks right at 96
-   pixels. Test log entry.
+9. ~~**M2, link to the release's entry** (#66)~~: done 2026-11-30 on Linux with gamestation
+   (the maintainer asked for it there instead of the Mac), see the test log. CI passed on all
+   three systems, macOS after a rerun (the first found no runner).
+10. ~~**M2, box art in the library** (#67, #69 and #71)~~: done 2026-11-30 on Linux with
+   gamestation (the maintainer looked through GBA in the library, as cards and as a table), see
+   the test log.
 
 **From ps5upload** (compared 2026-11-14): its tests have four layers, cheapest first, and the
 real-hardware one is one command (`npm run smoke:hardware`): it sends files of several sizes to a
@@ -218,6 +215,9 @@ online 3DS at once**, not one console per click.
   those only in the cloud, naming the files it can't read, and copying nothing when the files
   together are bigger than the drive's free space. Games already waiting in the task list are
   skipped (#36). Still open: a selection, a whole source folder.
+- Copying never takes macOS leftovers along (`._*` with the AppleDouble magic, `.DS_Store`,
+  `.Spotlight-V100`, `.fseventsd`, `.Trashes`, `.TemporaryItems`; see "macOS leftovers" in M5b),
+  neither to a drive nor into a library folder.
 - **From ps5upload** (compared 2026-11-14): a RAR, 7z or ZIP is unpacked on the way to the
   console or drive, nothing extracted to the computer's disk first; a job that won't fit is
   refused up front, counting what is already there (here: the drive's free space is checked, a
@@ -480,6 +480,16 @@ deletes files runs as a task (M1a) and shows a preview first.
 - **Clean up**: find duplicates (same checksum), empty folders, leftovers (`.part`, unpacked RAR
   caches, macOS `._` files), unidentified files; each as a list to review, nothing is deleted
   silently. Deleted files go to the system's trash where there is one.
+- **macOS leftovers on every system** (the maintainer, 2026-11-30): a drive or folder that was on
+  a Mac carries AppleDouble files (`._RUYP99.wbfs`, `._game.iso`, also `._<folder>`) and
+  `.DS_Store`, `.Spotlight-V100`, `.fseventsd`, `.Trashes`, `.TemporaryItems`. The scan already
+  skips names starting with a dot, but Dolphin and ES-DE list `._*.wbfs`/`._*.iso` as broken
+  games (93 of them in the Wii and GameCube folders on the maintainer's Linux computer, copied
+  from WiiGames). So the scan of a library or drive counts them and shows "N macOS leftovers",
+  and "Clean up" removes them on Linux and Windows too, not only through `dot_clean` on macOS
+  (the toolbox today). A `._` file is removed only when it starts with the AppleDouble magic
+  `00 05 16 07` (they are usually exactly 4096 bytes; size alone isn't enough), so a real game
+  file is never touched; the folders above only by their exact names.
 - **From vcinject** (compared 2026-11-10): *Zip* packs every unpacked ROM into its own .zip next
   to it (the original is deleted only after its zip was verified); *Names* renames identified ROMs
   to their release name; a ROM can be marked as *self-dumped*.
@@ -505,6 +515,52 @@ deletes files runs as a task (M1a) and shows a preview first.
 - From there: set the game's own rule, move a file to another source, mark one copy as the main one.
 - Saves come from the consoles (3DS M6, Wii M7, Wii U M8) and from save folders on drives
   and SD cards; until then the tab shows the save files found in the sources.
+
+### M5c · ES-DE as a target (M) – after M5b
+
+[ES-DE](https://es-de.org) (EmulationStation Desktop Edition) is one more device, like a drive:
+the app lays out and keeps the ROM folders ES-DE expects, and keeps ES-DE's own data clean (the
+maintainer, 2026-11-30). Builds on identified games (M2) and the layouts of M5b.
+
+**Folder structure**
+- ES-DE is added in My Consoles with its data folder (`~/ES-DE`); the app reads
+  `settings/es_settings.xml` (`ROMDirectory`) and `custom_systems/es_systems.xml` besides
+  ES-DE's own `es_systems.xml`, for the systems' folder names (`gb`, `gbc`, `gba`, `nds`, `n64`,
+  `nes`, `snes`, `wii`, `gc`, `switch` …) and the file extensions each one accepts.
+- It creates the system folders that are missing and puts games into the right one, copied,
+  moved or linked (as a task with a preview, M1a/M5b). A system folder that is a symlink to a
+  library folder stays one (the maintainer's setup: `ROMDirectory` `~/Games/Retro` with
+  `wii` → `~/Games/Wii`, `gc` → `~/Games/GameCube`, `switch` → a Switch folder elsewhere).
+- It names what ES-DE would show wrongly: files whose extension the system doesn't accept, Wii
+  discs split into `.wbfs` + `.wbf1` (ES-DE must list only the `.wbfs`), macOS leftovers (M5b),
+  and games that ES-DE shows by folder and game ID until they are scraped (`Title [ID]/ID.wbfs`)
+  – those get their name from M2 written into the gamelist.
+
+**Clean up ES-DE's data**
+- The gamelists (`gamelists/<system>/gamelist.xml`): entries for files that are gone are removed,
+  paths that moved are corrected (found by checksum or game ID), duplicates merged. The
+  `<alternativeEmulator>` block at the top (the emulator chosen per system) and every field ES-DE
+  or the user wrote stay as they are.
+- The media (`downloaded_media/<system>/<type>/`): files that belong to no game any more are
+  listed and removed, files named after an old path are renamed to the new one.
+- Like every clean-up in M5b: a list to review first, a log, nothing deleted silently; ES-DE is
+  not running while its files are written (the app asks to close it).
+
+**Scraping together, not twice** (the maintainer, 2026-11-30)
+- The scraper stays in ES-DE (its ScreenScraper account and all); the app doesn't build one.
+- App → ES-DE: what the app already knows by game ID (GameTDB for Wii and GameCube, M2's
+  databases and artwork for the rest) is written in ES-DE's format, so ES-DE needn't scrape those
+  games: `gamelists/<system>/gamelist.xml` with `name`, `desc`, `releasedate`
+  (`YYYYMMDDT000000`), `developer`, `publisher`, `genre`, `players`, `rating` (0.0–1.0), and
+  media in `downloaded_media/<system>/<covers|3dboxes|screenshots|titlescreens|marquees|…>/`
+  named after the ROM file without its extension. A game in its own folder (`Title [ID]/ID.wbfs`)
+  is a `<folder>` entry in ES-DE's gamelist (path `./wbfs/Title [ID]`), its media named after the
+  folder (`Title [ID].png`); seen in the maintainer's gamelists. Fields and media ES-DE already
+  has are kept, replacing them only after asking; the `<alternativeEmulator>` block is never
+  touched.
+- ES-DE → app: what ES-DE has scraped (gamelist and media) is shown in the library (M2's covers,
+  M4's game view) instead of being downloaded again.
+- Written only while ES-DE is closed, as above.
 
 ### M1b · Prepare SD cards and drives (M) – after M5b, before M6a
 
