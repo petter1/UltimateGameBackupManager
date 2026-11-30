@@ -50,11 +50,9 @@ each item is ticked off here (and gets its test log entry) when done.
    counts in place of the Mac), see the test log. #56 named 14 hacks after other games; fixed
    before merging. Found on the way, for later in M2: zips renamed to `.gba` are read as raw ROMs
    (9 files, #59), and `.7z` isn't read yet (read through 7-Zip since the fifth M2 pull request).
-9. **M2, link to the release's entry** (#66, merged only after this test): with the real
-   collection and a network, start the app once (the check for newer lists notes the lines), then
-   click "libretro-database" next to a good dump, e.g. a GBA game: the browser opens the DAT on
-   GitHub at that release's `game (` block. A NES ROM has no link. Test log entry; the macOS CI
-   runner was missing for this pull request (2026-11-13), so this test is its macOS run too.
+9. ~~**M2, link to the release's entry** (#66)~~: done 2026-11-30 on Linux with gamestation
+   (the maintainer asked for it there instead of the Mac), see the test log. CI passed on all
+   three systems, macOS after a rerun (the first found no runner).
 
 **From ps5upload** (compared 2026-11-14): its tests have four layers, cheapest first, and the
 real-hardware one is one command (`npm run smoke:hardware`): it sends files of several sizes to a
@@ -728,6 +726,67 @@ its own.
   with an HTTP API, a web UI and the same UI as desktop app (Tauri) and as Android and iPhone app,
   a Docker image with a compose file, several devices on one engine at once, 21 languages.
 
+### M10 · PlayStation 5 through ps5upload's helper (L) – later, Nintendo first
+
+The PS5 as one more device (the maintainer, 2026-11-14), not a fork of ps5upload. Looked at on
+2026-11-14 in ps5upload at 583cb971 and AVA1 1.0.10; nothing built yet.
+
+**What is there to take over**
+- **AVA1** (<https://github.com/phantomptr/ava1>, `ava1` on crates.io, MIT OR Apache-2.0, by
+  phantomptr): the protocol every ps5upload transfer uses, a library of its own that doesn't
+  depend on ps5upload. Up to 8 parallel lanes, a journal on the receiver so a dropped connection
+  or a restart carries on, every file checked with BLAKE3, Noise and ChaCha20-Poly1305, pairing
+  with a short code the console shows. The Rust crate is client and node (on tokio); the C
+  library (`c/`, 16,000 lines, C11, POSIX threads and sockets, a platform layer of six
+  functions) is the node, which runs on the PS5.
+- **ps5upload's helper** on the console (its payload, GPL-3.0): the AVA1 node on port 9120 plus
+  ps5upload's own methods (`protocol/ps5upload-ava1/app.toml`, `MGMT_METHODS.md`): files, games,
+  packages, saves, power. The client's codecs are generated from `app.toml` with `ava1-gen`.
+  ps5upload's client (`engine/crates/ps5upload-ava1`, 17,800 lines) leans on its core crate in
+  111 places, so it is the reference, not something to copy whole.
+
+**Steps, each usable**
+1. **Find and pair** (M): the `ava1` crate in the core, on its own tokio runtime next to the
+   app's smol; a PS5 that already runs ps5upload's helper (started by ps5upload or an
+   autoloader) is added by address in My Consoles, paired with the code it shows, and shows its
+   node info. Identity and peers in the data folder, as ps5upload keeps them.
+2. **What is on it** (M): ps5upload's generated codecs (`app_gen.rs`, regenerated from its
+   `app.toml`) and the few methods needed: volumes and free space, the installed games; shown
+   like a console's titles.
+3. **Send a game** (M–L): a folder or file as a task with AVA1's `send_job`: resumed after a
+   drop, verified, refused when it won't fit. ps5upload's `upload.rs` and `space.rs` as the
+   reference.
+4. **Start the helper** (M): send ps5upload's helper ELF to the console's ELF loader (port
+   9021), stamped with this app's key (AVA1's trust slot), so ps5upload isn't needed at all.
+   The helper comes from ps5upload's release, not built here; its version and `app.toml` have
+   to match, so the app pins one release and says so.
+5. Later: install packages, saves, the library grouping PS5 games with the rest (M4).
+
+**Open**
+- **Nobody here has a PS5** (the maintainer, 2026-11-14), so this milestone waits and the
+  Nintendo consoles come first. How it is tested when its time comes:
+  - Steps 1 and 3 (pairing, sending, resuming after a cut connection, verification) against
+    AVA1's own node on the computer (the Rust node of the `ava1` crate, or its C example node
+    `examples/c/node.c`), in the tests and by hand; AVA1's `ava1-chaos` proxy cuts and damages
+    the connection on purpose.
+  - Steps 2 and 4 (ps5upload's methods, starting the helper through the ELF loader) need a real
+    jailbroken PS5: built against ps5upload's schema and its test vectors, shipped marked
+    "untested on a console", and tried by someone who has one (a test log entry then); listed
+    under "Waiting for the Mac" as needing hardware the maintainer doesn't have.
+  - Until then only what the Nintendo side needs is taken from ps5upload (the "From ps5upload"
+    items of M1a, M1a+, M1c and M2).
+- **Keeping up with ps5upload**: what is taken over is checked against ps5upload from time to
+  time and its fixes are brought over (the commit it was taken at is noted in the file's header
+  and in `third_party/README.md`).
+- `ava1` needs `ring`; whether the Windows XP build (`i686-win7`, "legacy") can have it, or the
+  PS5 is left out there.
+- ps5upload releases almost daily: how often the pinned helper is moved.
+- **Resuming elsewhere**: AVA1 is between two devices on a network, so it doesn't help copies
+  to a drive; those get their own resume (compare sizes, verify), as M1a says. For the 3DS the C
+  node could replace vcinject Link's own protocol (resume, verification and encryption for
+  free), if libctru's threads, sockets and memory carry it – to try with devkitPro, and part of
+  the decision about vcinject Link 14.
+
 ## Open questions
 
 - How large the database snapshot gets, and whether it needs Git LFS: the No-Intro lists of six
@@ -754,9 +813,9 @@ its own.
   large (about 15 MB of Rust, 30 MB of TypeScript) and released almost daily (30 releases in the
   week to 2026-11-13), so a fork falls behind at once or costs a merge every day; this app's UI
   would be rewritten in TypeScript; TinyWiiBackupManager's code is GPL-3.0-only, so it can't go
-  upstream. The other way round looks cheaper: the PS5 as one more device here, talking AVA1
-  (ps5upload's protocol, its own repository `phantomptr/ava1`) to ps5upload's payload, and
-  ps5upload's ideas taken over (marked "From ps5upload" above).
+  upstream. Decided 2026-11-14 (the maintainer): no fork. The PS5 becomes one more device here
+  (M10), ps5upload's ideas and code are taken over with credits (marked "From ps5upload" above;
+  first #74, RAR and 7z without 7-Zip), and the core is built without iced (M9).
 - vcinject Link (M1, M6): where its next version is developed – in vcinject's `companion/` as
   until now, or moved here and renamed for the protocol's `ugbm?` discovery – and whether vcinject
   itself goes on next to this app or only as the injector's sidecar.
