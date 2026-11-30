@@ -7,7 +7,10 @@ The app also refreshes them itself (`src/romdb/update.rs`): once a day it asks l
 for the DATs that changed since it last asked (by ETag), compacts them the same way as the script
 and keeps a list in `databases/no-intro/` or `databases/redump/` in its data folder when it is newer (by the DAT's
 version, a date) than the shipped one. When the app ships a newer list later, that one is used
-again. A test checks that both give the same files:
+again. With each DAT it downloads it also notes the line of every game in it (`<list>-lines.tsv`
+next to the list, `line <tab> name`), for the link to a release's entry on GitHub; the shipped
+lists have no lines, since every new game upstream would move them. A test checks that the
+script and the app give the same files:
 `UGBM_DAT_DIR=<folder with the eight DATs> cargo test -- --ignored compacts_the_real_dats`.
 
 ## no-intro/
@@ -61,8 +64,11 @@ is: one line per title with
 The first line (`TITLES = …`) names the list and its version. An ID is a title's product code
 (`AF6P`, the code in `WUP-P-AF6P`) or the code and the maker (`AF6P52`). The app names a Wii U
 title whose folder or file is called by its product code; vWii titles and forwarders carry a Wii
-or GameCube game's code (`WUP-N-RMCP`), which the Redump lists name. The app doesn't refresh this
-list itself yet; the script does.
+or GameCube game's code (`WUP-N-RMCP`), which the Redump lists name.
+
+The app refreshes this list at the same daily check as the others. GameTDB sends no ETag and
+dates its list with the time it was asked for, so the app downloads it at every check (about 80
+KB) and keeps it in `databases/gametdb/wiiu.txt` only when its titles differ from the list in use.
 
 | File | List |
 | --- | --- |
