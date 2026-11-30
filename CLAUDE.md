@@ -42,7 +42,7 @@ every branch starts from the latest state:
 
 Handover between sessions; the session that changes the state updates this section. New sessions
 start from `main` and only see what is there, so the update goes to `main` in its own small
-`docs/` pull request (merged right away), not only in the feature branch. As of 2026-11-14 (morning):
+`docs/` pull request (merged right away), not only in the feature branch. As of 2026-11-14 (morning), the ES-DE item 2026-11-30:
 
 - **No GitHub Actions minutes left** (2026-11-13 evening, the maintainer): CI doesn't run until
   the minutes come back. Until then the checks of "Where things are" run locally (on the
@@ -146,6 +146,16 @@ start from `main` and only see what is there, so the update goes to `main` in it
   the README's credits, the changelog). A reference clone is on the maintainer's Linux computer
   at `~/Repositories/ps5upload` (`git pull --recurse-submodules` updates it); cloud sessions
   read it on GitHub.
+- **ES-DE and macOS leftovers in the roadmap** (2026-11-30, the maintainer, documentation only,
+  nothing built): #78 – the scan shows macOS leftovers (`._*` only with the AppleDouble magic
+  `00 05 16 07`, `.DS_Store`, `.Spotlight-V100` …), "Clean up" removes them on every system, and
+  copying never takes them along (M5b, M1c). #79, #80, #81 – the new milestone **M5c, ES-DE as a
+  target** after M5b: ES-DE's ROM folders laid out and kept, its gamelists and media cleaned up
+  (`<alternativeEmulator>` kept), scraped data shared both ways (the scraper stays in ES-DE),
+  games in their own folder fixed with `<folderlink>`/`<nomultiscrape>` (ES-DE's scraper
+  misnames `Title [ID]/game.iso` by file name; found and fixed by hand on the maintainer's Linux
+  computer). The same day a session merged the Wii/GameCube discs of gamestation into
+  `~/Games` there with scripts (not with the app); its log is `~/Games/ugbm-auftrag.md`.
 - **Next in the cloud** (no Mac needed): more artwork in M2 (see "Ninth pull request" in the
   roadmap), on top of #69 while #66, #67 and #69 are open. Anything on the 3DS side (vcinject Link 14) waits for the
   maintainer's decision.
