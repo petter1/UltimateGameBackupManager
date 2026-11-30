@@ -522,6 +522,22 @@ maintainer, 2026-11-30). Builds on identified games (M2) and the layouts of M5b.
   touched.
 - ES-DE → app: what ES-DE has scraped (gamelist and media) is shown in the library (M2's covers,
   M4's game view) instead of being downloaded again.
+- **Games in their own folder** (found 2026-11-30 on the maintainer's computer): ES-DE's scraper
+  searches by file name, so `Title [ID]/game.iso` became "GameCube - 2 Games in 1: SpongeBob …"
+  and `Title [ID]/ID.wbfs` games like "Wii Play" or "Rango", while the `<folder>` entries (the
+  folder's name) were nearly all right. Fixed by hand that day; the app does the same:
+  1. Every game folder gets `<folderlink>ID.wbfs</folderlink>` (or `game.iso`), relative to the
+     folder; ES-DE joins it to the folder's path, and opening the folder starts the game.
+  2. The game file's entry gets the folder's metadata (ES-DE's docs ask for it, so collections
+     like "Last played" look right); a second disc gets "(Disc 2)" added to the name.
+  3. The file's media (`<type>/<folder path>/<stem>.png`) are copies of the folder's media
+     (`<type>/<folder path>.png`).
+  4. `<nomultiscrape>true</nomultiscrape>` on every game file in a linked folder, and on folders
+     the scraper doesn't know (hacks like Wiimms MKW, Newer Summer Sun), so the next multi-scrape
+     doesn't undo it.
+  5. A hack folder that wasn't scraped gets a `<folder>` entry named after the folder without its
+     `[ID]` (or by M2, when the database knows the ID).
+  Entries for files that are gone (old `._game.iso`) are removed, as in the clean-up above.
 - Written only while ES-DE is closed, as above.
 
 ### M1b · Prepare SD cards and drives (M) – after M5b, before M6a
