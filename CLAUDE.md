@@ -42,13 +42,14 @@ every branch starts from the latest state:
 
 Handover between sessions; the session that changes the state updates this section. New sessions
 start from `main` and only see what is there, so the update goes to `main` in its own small
-`docs/` pull request (merged right away), not only in the feature branch. As of 2026-11-14 (morning), the ES-DE item 2026-11-30:
+`docs/` pull request (merged right away), not only in the feature branch. As of 2026-11-30 (evening):
 
-- **No GitHub Actions minutes left** (2026-11-13 evening, the maintainer): CI doesn't run until
-  the minutes come back. Until then the checks of "Where things are" run locally (on the
-  maintainer's Linux computer or the Mac) before a merge, and the pull request says so; a macOS
-  check needs the Mac. Documentation-only pull requests are merged without CI (the maintainer,
-  2026-11-13); code waits for the local checks and, where the roadmap says so, the Mac.
+- **CI runs again since 2026-11-30** (the Actions minutes were gone 2026-11-13 to 11-30). The
+  macOS job often finds no runner: it ends "cancelled" with no step run ("The job was not
+  acquired by Runner … capacity constraints"). That isn't a failure of the code: rerun it with
+  `gh run rerun <run id> --failed --repo petter1/UltimateGameBackupManager`, as often as needed
+  (needed for #66, #67 and #69 on 2026-11-30). Documentation-only pull requests may still be
+  merged without CI (`--admin`); code waits for CI.
 - **CI runs again** (2026-11-10 morning, all three systems; the macOS runners were missing on
   2026-11-09 evening). Merged 2026-11-10: #45 and #47 (documentation, the comparison with
   vcinject in the roadmap), #46 (both discs of a two-disc GameCube game hashed), #36 (a game
@@ -74,27 +75,33 @@ start from `main` and only see what is there, so the update goes to `main` in it
   of their Wii/GameCube game). The name shown:
   Redump, then GameTDB, then the disc's or file's. On the real collection 1 bare title ID is
   left (an NUS inject: encrypted, no readable name), of 110 product codes 1 (`WUP-P-HITS`, not
-  in GameTDB). **Open, waiting for the Mac**: #66 (`claude/m2-release-link`: a known ROM links
-  to its release in libretro-database's DAT on GitHub, at its line, which the daily check notes
-  in `databases/<source>/<list>-lines.tsv`; item 9 in "Waiting for the Mac" on its branch; its
-  macOS CI job found no runner on 2026-11-13, the maintainer wants the Mac test before merging)
-  and on top of it the draft #67 (`claude/m2-gametdb-refresh`: the daily check refreshes
-  GameTDB's Wii U list, kept only when its titles changed; retarget to `main` after #66), and on
-  top of that the draft #69 (`claude/m2-artwork`: box art of identified ROMs from libretro's
-  thumbnails, `src/library/artwork.rs`, kept as JPEG in `covers/libretro/`; item 10 in "Waiting
-  for the Mac"), and on top of that the draft #71 (`claude/m2-library-cards`: the library looks
-  like the drive's list of games – one component for both, `src/ui/components/game_list.rs`,
-  cards or a table by the drive's `view_as`; an info window, `src/ui/modals/library_info.rs`;
-  sizes with one decimal, `src/util/size.rs`; the flat box art turned into a box seen at an
-  angle when the library loads, `src/library/box3d.rs`; seen on the maintainer's Linux computer).
-  Merge in this order: #66, #67, #69, #71, each retargeted to `main` after the one below.
+  in GameTDB). **Merged 2026-11-30**, tested on the maintainer's Linux computer
+  with gamestation instead of the Mac (the maintainer asked for it; test log 2026-11-30): #66 (a
+  known ROM links to its release in libretro-database's DAT on GitHub, at its line, which the
+  daily check notes in `databases/<source>/<list>-lines.tsv`) and #67 (the daily check refreshes
+  GameTDB's Wii U list, kept only when its titles changed). **Tested the same way, merged once CI
+  is green** (the macOS runner was missing; items 9 and 10 in "Waiting for the Mac" are ticked
+  off): #69 (`claude/m2-artwork`: box art of identified ROMs from libretro's thumbnails,
+  `src/library/artwork.rs`, kept as JPEG in `covers/libretro/`), then #71
+  (`claude/m2-library-cards`, retarget to `main` after #69: the library looks like the drive's
+  list of games – one component for both, `src/ui/components/game_list.rs`, cards or a table by
+  the drive's `view_as`; an info window, `src/ui/modals/library_info.rs`; sizes with one
+  decimal, `src/util/size.rs`; the flat box art turned into a box seen at an angle,
+  `src/library/box3d.rs`). **On top of #71: the draft #83** (`claude/m2-library-disc-covers`,
+  retarget to `main` after #71): Wii and GameCube discs in the library show the drive's GameTDB
+  covers through the drive's own code and file (`covers.rs`: `cover_path`, `cover_urls`;
+  `covers/<game ID>.png`), a library item's picture is an `Art` (release or disc); and an outage
+  of libretro's thumbnail server (every folder 404 on 2026-11-30) no longer notes all box art as
+  missing for a month. Seen loading on the real collection (120 of 124 game IDs); a draft until
+  the maintainer has looked at it in the window (filter Wii and GameCube in the library), then
+  a test log entry and merge.
   **From `main`, independent of that stack**: the draft #74 (`claude/m2-unrar-helper`: RAR and
   7z without 7-Zip, taken over from ps5upload – `crates/ugbm-unrar` is its own program with
   UnRAR, `src/library/rar.rs` the app's end, 7z with `sevenz-rust2`, `third_party/` ps5upload's
   patched crates, `LICENSES/UnRAR-exception.md`; the repository becomes a workspace, so the
   checks get `--workspace`; same result as 7-Zip on the real collection; the release packaging
-  with the helper isn't built yet). Next for M2: more artwork (Wii and GameCube discs in the library from GameTDB's covers,
-  title screens and logos, the game info showing them larger), the build refreshing the
+  with the helper isn't built yet). Next for M2: more artwork (title screens and logos; discs inside RAR/7z, whose game ID
+  isn't read), the build refreshing the
   snapshot, the other platforms, `unar`/`lsar` when 7-Zip is missing. 3DS needs no GameTDB yet: CIAs have SMDH names, and cartridge
   dumps (`.3ds`) aren't read and aren't in the collection.
 - **M1, install on the 3DS**: pull request **#11** (`claude/m1-3ds-install-and-consoles`), open,
@@ -119,10 +126,10 @@ start from `main` and only see what is there, so the update goes to `main` in it
   the main loop during installs (Pause would work again), the stream install command 19 (CIAs
   over 4 GiB), answering `ugbm?`, `commands` in info. Needs devkitPro (not in cloud containers)
   and the decision where Link is developed from now on ("Open questions" in the roadmap).
-- **Next on the Mac, in this order**: #13, #22, #66 (then #67 and #69), #11 and then #49 (3DS), #41 on WiiGames with
+- **Next on the Mac, in this order**: #13, #22, #11 and then #49 (3DS), #41 on WiiGames with
   real discs (optional), the long sleep test for #7, item 3 of "Waiting for the Mac". Each one
   that works is merged by Claude after a quick review, without asking (see "Merging" below).
-  The branches of #11, #13, #22 and #49 have `main` of 2026-11-13 (with M2) merged in.
+  Every open pull request's branch has `main` of 2026-11-30 merged in (#49 through #11's).
 - **M2b** (#26): "Hash mismatch" explains a missing update partition (#38), both discs hashed
   (#46); nod's H0–H3 validation fails on WBFS as it is (see the roadmap).
 - **Trying the app in its window on the Mac**: a debug build copied under a name with
@@ -133,7 +140,11 @@ start from `main` and only see what is there, so the update goes to `main` in it
   The same works on the maintainer's Linux computer (Arch, Rust installed): with the drives
   plugged in there (`/run/media/<user>/gamestation`, `…/WIIGAMES`), a portable build's
   `library.json` and `library-checksums.json` show what the scan found, without clicking;
-  `unshare -rn` starts it without a network.
+  `unshare -rn` starts it without a network. Long builds and the app run there in a named tmux
+  session (`tmux-monitor-archive run <name> -- '<command>'`), so the maintainer watches them in
+  tmux Monitor. Other Claude sessions work on that computer too: test other branches in a
+  `git worktree`, never switch the main checkout's branch under another session, and don't write
+  to `~/Games` (the maintainer's games for Dolphin and ES-DE, kept by another session).
 - **Nintendo first** (2026-11-14, the maintainer): there is no PS5 to test with, so M10 (the PS5,
   planned in the roadmap) waits; from ps5upload only what the Nintendo side needs is taken for
   now.
@@ -156,12 +167,12 @@ start from `main` and only see what is there, so the update goes to `main` in it
   misnames `Title [ID]/game.iso` by file name; found and fixed by hand on the maintainer's Linux
   computer). The same day a session merged the Wii/GameCube discs of gamestation into
   `~/Games` there with scripts (not with the app); its log is `~/Games/ugbm-auftrag.md`.
-- **Next in the cloud** (no Mac needed): more artwork in M2 (see "Ninth pull request" in the
-  roadmap), on top of #69 while #66, #67 and #69 are open. Anything on the 3DS side (vcinject Link 14) waits for the
+- **Next in the cloud** (no Mac needed): more artwork in M2 (see "Eleventh pull request" in the
+  roadmap), on top of #83 while #69, #71 and #83 are open. Anything on the 3DS side (vcinject Link 14) waits for the
   maintainer's decision.
 - **Branches**: GitHub deletes a pull request's branch when it is merged (seen 2026-11-13).
-  Left besides `main`: the branches of the open pull requests (#11, #13, #22, #49, #66, #67,
-  #69, #71, #74). A session on
+  Left besides `main`: the branches of the open pull requests (#11, #13, #22, #49, #69,
+  #71, #74, #83). A session on
   the maintainer's Linux computer can delete a remote branch (`git push origin --delete`) when
   the maintainer asks for it. The local `feature/task-manager` on the Mac
   goes once #11 is merged. A clone in a cloud session is shallow (50 commits): `git fetch
