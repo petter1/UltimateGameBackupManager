@@ -43,6 +43,32 @@ console, a real drive or a real collection can show.
 
 ## Entries
 
+### 2026-11-30 · gamestation · box art and the library's cards and table in the window
+
+| | |
+| --- | --- |
+| **Device** | gamestation, USB HDD, HFS+, mounted read-only on Linux; later WiiGames (FAT32) chosen as the drive to compare |
+| **What** | Box art of known ROMs (#69, with #67 below it) and the library looking like the drive's games (#71), seen in the window |
+| **Who** | The maintainer looked; Claude set up the build |
+| **When** | 2026-11-30, Arch Linux, debug build of `claude/m2-library-cards` with `main` of 2026-11-30 merged in |
+| **How** | Portable build with a new data folder and `gamestation/Games` as the only ROM source, started with a network; the library filtered to GBA, seen as cards and as a table |
+| **Why** | Item 10 in "Waiting for the Mac"; the maintainer asked for it on Linux |
+| **Result** | ✅ 127 box arts downloaded after the scan (GB, GBC, GBA) and shown as a box seen at an angle in place of the platform's icon, as cards and as a table ("passt"). Asked on the way: Wii and GameCube discs in the library had no cover yet, unlike the drive's games – taken up right after. |
+| **Follow-up** | Wii and GameCube covers in the library (the next M2 pull request) |
+
+### 2026-11-30 · gamestation · clicking the link to the release in libretro-database
+
+| | |
+| --- | --- |
+| **Device** | gamestation, USB HDD, HFS+, mounted read-only on Linux |
+| **What** | The "libretro-database" link in the library (#66, `claude/m2-release-link` with `main` of 2026-11-14 merged in) |
+| **Who** | The maintainer clicked; Claude set up the build and checked the line |
+| **When** | 2026-11-30, Arch Linux, debug build |
+| **How** | Portable build with a new data folder and `gamestation/Games` as the only ROM source (3,053 items), started with a network: the check for newer lists took all eight lists (2026.11.14) and wrote all eight `-lines.tsv`. In the library searched "minis", clicked "libretro-database" next to *Legend of Zelda, The - The Minish Cap (Europe) (En,Fr,De,Es,It)* (good dump, 2 copies); then searched *Zelda 1* (a NES ROM identified by checksum) |
+| **Why** | The click in the window was left open by the test of 2026-11-13; it stands in for the Mac test, since the maintainer asked for it on Linux |
+| **Result** | ✅ The browser opened `Nintendo - Game Boy Advance.dat` on GitHub at line 10335, the release's `game (` line (checked against the DAT on `master` too). *Zelda 1* has no link, as intended (GitHub doesn't show the NES DAT). `cargo fmt --check`, `clippy -D warnings` and `cargo test` (85 passed) ran locally; CI on all three systems passed later the same day (the macOS job after a rerun, the first found no runner). |
+| **Follow-up** | none |
+
 ### 2026-11-13 · gamestation · box art from libretro's thumbnails
 
 | | |
