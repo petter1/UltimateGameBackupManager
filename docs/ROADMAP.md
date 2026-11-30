@@ -469,6 +469,36 @@ deletes files runs as a task (M1a) and shows a preview first.
 - Saves come from the consoles (3DS M6, Wii M7, Wii U M8) and from save folders on drives
   and SD cards; until then the tab shows the save files found in the sources.
 
+### M5c · ES-DE as a target (M) – after M5b
+
+[ES-DE](https://es-de.org) (EmulationStation Desktop Edition) is one more device, like a drive:
+the app lays out and keeps the ROM folders ES-DE expects, and keeps ES-DE's own data clean (the
+maintainer, 2026-11-30). Builds on identified games (M2) and the layouts of M5b.
+
+**Folder structure**
+- ES-DE is added in My Consoles with its data folder (`~/ES-DE`); the app reads
+  `settings/es_settings.xml` (`ROMDirectory`) and `custom_systems/es_systems.xml` besides
+  ES-DE's own `es_systems.xml`, for the systems' folder names (`gb`, `gbc`, `gba`, `nds`, `n64`,
+  `nes`, `snes`, `wii`, `gc`, `switch` …) and the file extensions each one accepts.
+- It creates the system folders that are missing and puts games into the right one, copied,
+  moved or linked (as a task with a preview, M1a/M5b). A system folder that is a symlink to a
+  library folder stays one (the maintainer's setup: `ROMDirectory` `~/Games/Retro` with
+  `wii` → `~/Games/Wii`, `gc` → `~/Games/GameCube`, `switch` → a Switch folder elsewhere).
+- It names what ES-DE would show wrongly: files whose extension the system doesn't accept, Wii
+  discs split into `.wbfs` + `.wbf1` (ES-DE must list only the `.wbfs`), macOS leftovers (M5b),
+  and games that ES-DE shows by folder and game ID until they are scraped (`Title [ID]/ID.wbfs`)
+  – those get their name from M2 written into the gamelist.
+
+**Clean up ES-DE's data**
+- The gamelists (`gamelists/<system>/gamelist.xml`): entries for files that are gone are removed,
+  paths that moved are corrected (found by checksum or game ID), duplicates merged. The
+  `<alternativeEmulator>` block at the top (the emulator chosen per system) and every field ES-DE
+  or the user wrote stay as they are.
+- The media (`downloaded_media/<system>/<type>/`): files that belong to no game any more are
+  listed and removed, files named after an old path are renamed to the new one.
+- Like every clean-up in M5b: a list to review first, a log, nothing deleted silently; ES-DE is
+  not running while its files are written (the app asks to close it).
+
 ### M1b · Prepare SD cards and drives (M) – after M5b, before M6a
 
 A wizard in My Consoles ("Prepare an SD card or drive") that makes a card or disk ready for a
