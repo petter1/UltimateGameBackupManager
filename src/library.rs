@@ -9,6 +9,8 @@ use crate::{
 };
 use iced::widget::image;
 use smol::{Timer, future::FutureExt};
+pub mod artwork;
+
 mod archives;
 mod rar;
 mod sevenz;
