@@ -51,8 +51,8 @@ each item is ticked off here (and gets its test log entry) when done.
    before merging. Found on the way, for later in M2: zips renamed to `.gba` are read as raw ROMs
    (9 files, #59), and `.7z` isn't read yet (read through 7-Zip since the fifth M2 pull request).
 9. ~~**M2, link to the release's entry** (#66)~~: done 2026-11-30 on Linux with gamestation
-   (the maintainer asked for it there instead of the Mac), see the test log. The macOS build of
-   this pull request wasn't tried: CI had no minutes left.
+   (the maintainer asked for it there instead of the Mac), see the test log. CI passed on all
+   three systems, macOS after a rerun (the first found no runner).
 
 **From ps5upload** (compared 2026-11-14): its tests have four layers, cheapest first, and the
 real-hardware one is one command (`npm run smoke:hardware`): it sends files of several sizes to a
@@ -336,6 +336,15 @@ GitHub doesn't show that DAT (3 MB). On the real collection the line was right f
 identified ROMs. Still open: the app refreshing GameTDB's list, artwork, descriptions; a link
 for Wii and GameCube discs (the game info has the Redump name only by game ID, without disc and
 revision).
+
+**Eighth pull request** (2026-11-13, branch `claude/m2-gametdb-refresh`, on top of the seventh):
+the app refreshes GameTDB's Wii U list at the daily check. GameTDB sends no ETag and its version
+is the time of the request, so the list (about 80 KB) is downloaded at every check and kept in
+`databases/gametdb/wiiu.txt` only when its titles differ from the list in use and it is newer;
+only then the app says so ("GameTDB - Wii U (2026.11.13)"). Names from it apply from the next
+library scan (every start), since Wii U names are made by the scan. Tried 2026-11-13 on Linux:
+the check asked GameTDB, whose titles were the shipped ones, so nothing was kept or said. Still
+open: the build refreshing the snapshot, artwork, descriptions.
 
 ### M2b · Explain and repair bad dumps (M) – after M2
 
