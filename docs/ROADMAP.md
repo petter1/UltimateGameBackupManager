@@ -384,6 +384,20 @@ so also without a network); kept as PNGs the boxes were 17 MB for 125, so they a
 collection, both views and the info window; this is the "game info showing them larger" of the
 ninth pull request's open points, for ROMs.
 
+**Eleventh pull request** (2026-11-30, branch `claude/m2-library-disc-covers`, on top of the
+tenth): Wii and GameCube discs in the library show GameTDB's `cover3D`, as the drive's games do,
+through the drive's own code (`src/games/covers.rs`: `cover_path`, `cover_urls`) and in the same
+file (`covers/<game ID>.png`), so a game on the drive and in the library loads it once. What a
+library item shows is an `Art` (`src/library/artwork.rs`): a release's box art from libretro or
+a disc's cover by game ID; a cover GameTDB doesn't have is asked for again after a month, as a
+box art is. The discs' covers load first, then the box art, and each server is left at its first
+error only, so one being down doesn't keep the other's pictures away. Found on the way
+(2026-11-30): libretro's thumbnail server answered 404 for every folder for a while, and each
+box art was noted as missing for a month; a folder that is gone or lists nothing is now an error,
+so the next scan asks again. On the real collection: 124 game IDs, 120 covers, 4 not on GameTDB
+(all four custom Guitar Hero discs with made-up IDs). Still open: archives (RAR/7z) of discs, whose
+game ID isn't read; title screens and logos.
+
 ### M2b · Explain and repair bad dumps (M) – after M2
 
 Today the game info's "SHA1" button only says "Hash mismatch" (a dump's SHA-1 against the Redump

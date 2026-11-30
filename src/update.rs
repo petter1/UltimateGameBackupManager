@@ -716,8 +716,8 @@ impl AppState {
                 }
                 Task::batch([save, boxart])
             }
-            Message::GotBoxart(platform, release, handle) => {
-                artwork::show(&mut self.library.items, platform, &release, &handle);
+            Message::GotBoxart(art, handle) => {
+                artwork::show(&mut self.library.items, &art, &handle);
                 Task::none()
             }
             Message::FilterLibrary(platform) => {
@@ -1080,7 +1080,8 @@ impl AppState {
         Task::stream(artwork::load(
             self.data_dir,
             artwork::wanted(self.data_dir, items),
+            self.config.preferred_language(),
         ))
-        .map(|(platform, release, handle)| Message::GotBoxart(platform, release, handle))
+        .map(|(art, handle)| Message::GotBoxart(art, handle))
     }
 }

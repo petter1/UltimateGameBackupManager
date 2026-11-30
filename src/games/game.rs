@@ -142,10 +142,7 @@ impl Game {
     }
 
     pub fn load_cover_blocking(&mut self, data_dir: &Path) {
-        let cover_path = data_dir
-            .join("covers")
-            .join(self.id.as_str())
-            .with_extension("png");
+        let cover_path = crate::games::covers::cover_path(&data_dir.join("covers"), self.id);
 
         self.cover = std::fs::read(cover_path)
             .map(image::Handle::from_bytes)
