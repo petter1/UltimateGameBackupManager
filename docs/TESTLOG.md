@@ -43,6 +43,32 @@ console, a real drive or a real collection can show.
 
 ## Entries
 
+### 2026-11-30 · gamestation · clicking the link to the release in libretro-database
+
+| | |
+| --- | --- |
+| **Device** | gamestation, USB HDD, HFS+, mounted read-only on Linux |
+| **What** | The "libretro-database" link in the library (#66, `claude/m2-release-link` with `main` of 2026-11-14 merged in) |
+| **Who** | The maintainer clicked; Claude set up the build and checked the line |
+| **When** | 2026-11-30, Arch Linux, debug build |
+| **How** | Portable build with a new data folder and `gamestation/Games` as the only ROM source (3,053 items), started with a network: the check for newer lists took all eight lists (2026.11.14) and wrote all eight `-lines.tsv`. In the library searched "minis", clicked "libretro-database" next to *Legend of Zelda, The - The Minish Cap (Europe) (En,Fr,De,Es,It)* (good dump, 2 copies); then searched *Zelda 1* (a NES ROM identified by checksum) |
+| **Why** | The click in the window was left open by the test of 2026-11-13; it stands in for the Mac test, since the maintainer asked for it on Linux |
+| **Result** | ✅ The browser opened `Nintendo - Game Boy Advance.dat` on GitHub at line 10335, the release's `game (` line (checked against the DAT on `master` too). *Zelda 1* has no link, as intended (GitHub doesn't show the NES DAT). `cargo fmt --check`, `clippy -D warnings` and `cargo test` (85 passed) ran locally, since CI has no minutes left; the macOS build wasn't tried. |
+| **Follow-up** | none |
+
+### 2026-11-13 · gamestation · link to the release's entry in libretro-database
+
+| | |
+| --- | --- |
+| **Device** | gamestation, USB HDD, HFS+, mounted read-only on Linux |
+| **What** | The line of each game in the DATs, for the link to a release's entry (`claude/m2-release-link`) |
+| **Who** | Claude, on the maintainer's Linux computer |
+| **When** | 2026-11-13, Arch Linux, debug build |
+| **How** | Portable build with `gamestation/Games` as the ROM source, started with a network so the check for newer lists ran; the lines in `databases/*/…-lines.tsv` of every ROM in `library.json` compared with the DATs on libretro-database's `master` |
+| **Why** | The game info should link to the release in libretro-database, as vcinject does |
+| **Result** | ✅ All eight `-lines.tsv` written at the first check; for all 125 ROMs identified by checksum (101 GBA, 14 GBC, 8 GB, 1 SNES, 1 NES) the noted line is the release's `game (` line, its `name` the release. The click in the window (opening the browser) wasn't tried: no input tools on Wayland. |
+| **Follow-up** | Click the link in the window, on the Mac or Linux |
+
 ### 2026-11-13 · gamestation · Wii U names from GameTDB
 
 | | |
