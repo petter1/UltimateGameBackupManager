@@ -212,6 +212,9 @@ online 3DS at once**, not one console per click.
   those only in the cloud, naming the files it can't read, and copying nothing when the files
   together are bigger than the drive's free space. Games already waiting in the task list are
   skipped (#36). Still open: a selection, a whole source folder.
+- Copying never takes macOS leftovers along (`._*` with the AppleDouble magic, `.DS_Store`,
+  `.Spotlight-V100`, `.fseventsd`, `.Trashes`, `.TemporaryItems`; see "macOS leftovers" in M5b),
+  neither to a drive nor into a library folder.
 - **From ps5upload** (compared 2026-11-14): a RAR, 7z or ZIP is unpacked on the way to the
   console or drive, nothing extracted to the computer's disk first; a job that won't fit is
   refused up front, counting what is already there (here: the drive's free space is checked, a
@@ -430,6 +433,16 @@ deletes files runs as a task (M1a) and shows a preview first.
 - **Clean up**: find duplicates (same checksum), empty folders, leftovers (`.part`, unpacked RAR
   caches, macOS `._` files), unidentified files; each as a list to review, nothing is deleted
   silently. Deleted files go to the system's trash where there is one.
+- **macOS leftovers on every system** (the maintainer, 2026-11-30): a drive or folder that was on
+  a Mac carries AppleDouble files (`._RUYP99.wbfs`, `._game.iso`, also `._<folder>`) and
+  `.DS_Store`, `.Spotlight-V100`, `.fseventsd`, `.Trashes`, `.TemporaryItems`. The scan already
+  skips names starting with a dot, but Dolphin and ES-DE list `._*.wbfs`/`._*.iso` as broken
+  games (93 of them in the Wii and GameCube folders on the maintainer's Linux computer, copied
+  from WiiGames). So the scan of a library or drive counts them and shows "N macOS leftovers",
+  and "Clean up" removes them on Linux and Windows too, not only through `dot_clean` on macOS
+  (the toolbox today). A `._` file is removed only when it starts with the AppleDouble magic
+  `00 05 16 07` (they are usually exactly 4096 bytes; size alone isn't enough), so a real game
+  file is never touched; the folders above only by their exact names.
 - **From vcinject** (compared 2026-11-10): *Zip* packs every unpacked ROM into its own .zip next
   to it (the original is deleted only after its zip was verified); *Names* renames identified ROMs
   to their release name; a ROM can be marked as *self-dumped*.
