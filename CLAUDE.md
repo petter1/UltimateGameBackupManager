@@ -168,8 +168,9 @@ start from `main` and only see what is there, so the update goes to `main` in it
   computer). The same day a session merged the Wii/GameCube discs of gamestation into
   `~/Games` there with scripts (not with the app); its log is `~/Games/ugbm-auftrag.md`.
 - **Next in the cloud** (no Mac needed): more artwork in M2 (see "Eleventh pull request" in the
-  roadmap), on top of #83 while #69, #71 and #83 are open. Anything on the 3DS side (vcinject Link 14) waits for the
-  maintainer's decision.
+  roadmap), on top of #83 while #69, #71 and #83 are open. Due as well: a new look through
+  ps5upload for ideas (the last one was 2026-11-14, see "Working with the maintainer"). Anything
+  on the 3DS side (vcinject Link 14) waits for the maintainer's decision.
 - **Branches**: GitHub deletes a pull request's branch when it is merged (seen 2026-11-13).
   Left besides `main`: the branches of the open pull requests (#11, #13, #22, #49, #69,
   #71, #74, #83). A session on
@@ -198,6 +199,11 @@ start from `main` and only see what is there, so the update goes to `main` in it
   files taken over>` (`engine/crates/ps5upload-unrar`, `engine/crates/ps5upload-core/src/
   rar_helper.rs`, `third_party/unrar`, `third_party/sevenz-rust2`, `LICENSES/UnRAR-*`), bring
   fixes over with credits and note the new commit in the headers and `third_party/README.md`.
+- **ps5upload is watched for new ideas too** (the maintainer, 2026-12-13): every few weeks, and
+  at a handover when the last comparison is older than that, look through what ps5upload added
+  since then and put what this app could use into the roadmap as "From ps5upload" items. The
+  date and commit of the last comparison are in the roadmap ("ps5upload as a source of ideas,
+  watched", M10); update them each time.
 - **Recommend a new session proactively** as soon as it makes sense, without being asked: when
   the conversation has grown long, when the next piece of work doesn't need what this session
   knows (a new milestone, an unrelated topic), or when a fresh start is cheaper than carrying the

@@ -870,6 +870,13 @@ The PS5 as one more device (the maintainer, 2026-11-14), not a fork of ps5upload
 - **Keeping up with ps5upload**: what is taken over is checked against ps5upload from time to
   time and its fixes are brought over (the commit it was taken at is noted in the file's header
   and in `third_party/README.md`).
+- **ps5upload as a source of ideas, watched** (the maintainer, 2026-12-13): ps5upload releases
+  almost daily, so it is looked through again for new features and ideas, not only for fixes
+  to the code taken over: every few weeks and at a handover when the last look is older than
+  that. What changed since the last comparison (`git log <last commit>..HEAD`, its changelog
+  and release notes) is read; what this app could use goes into the milestone it belongs to as
+  a "From ps5upload" item with the date, and anything that changes a decision goes to "Open
+  questions". Last comparison: 2026-11-14, ps5upload at 583cb971 (update this line each time).
 - `ava1` needs `ring`; whether the Windows XP build (`i686-win7`, "legacy") can have it, or the
   PS5 is left out there.
 - ps5upload releases almost daily: how often the pinned helper is moved.
