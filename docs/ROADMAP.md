@@ -62,6 +62,18 @@ real-hardware one is one command (`npm run smoke:hardware`): it sends files of s
 live PS5, checks them and cleans up. The same here (a script for the Mac: one 3DS, the drive)
 would turn several of the items above into one run with a log instead of clicking through.
 
+**From ps5upload** (compared 2026-12-16, ps5upload 12.4.17 to 13.1.38), for testing and the builds:
+- `scripts/check-test-tmp-leaks.sh` runs the tests with a fresh, empty `TMPDIR` and fails if
+  anything is left (leftovers once filled a developer's temp folder with 38 GB); worth it here,
+  where tests make fake discs, ROMs and archives.
+- Fuzz tests on the parsers found crashes on damaged metadata; here the readers of discs, CIAs,
+  WBFS, zips and the SMDH. The Rust version pinned in `rust-toolchain.toml` (CI here needs "1.98
+  or newer").
+- On the Mac: a first read that waits more than a few seconds for the folder-access prompt stops
+  and names the folder (the prompt may be behind other windows); releases signed with the same
+  certificate every time, so macOS keeps the folder permissions across updates. On Windows, Smart
+  App Control blocking an unsigned helper is named in the message (taken over into #74).
+
 ## How the app is meant to work
 
 - **Library and devices are separate.** ROM sources are folders on the computer; devices are
@@ -239,6 +251,24 @@ It replaces TWBM's one slot per kind of action (`LongOperations`) and its separa
   `systemd-inhibit`/the portal's Inhibit), and lets go when the last such task ends. The screen may
   still turn off. Found while 116 Wii games were imported to the WiiGames drive.
 
+**From ps5upload** (compared 2026-12-16, ps5upload 12.4.17 to 13.1.38):
+- **Check while writing**: big files are read back while they still arrive, with back-pressure
+  when the check falls behind; a 16 GB copy with the check took 122 s instead of 203 s, and a
+  resumed copy doesn't check again what was checked. Here: copies to drives and SD cards checked
+  in the same pass, not a second one.
+- **Task rows that explain themselves**: speed, elapsed and left; "Stalled" after 15 s without
+  progress, and a transfer without data for 15 minutes ends saying where it stopped; retrying one
+  failed task doesn't start the whole queue; stopped isn't failed; an install that couldn't be
+  confirmed is "unconfirmed", not done; a double click can't start a task twice; one failure
+  doesn't stop a batch, and its end lists what failed and why.
+- **In use by**: one list of what tasks use; deleting or moving a file a task copies is refused
+  naming the task, and clean-up skips it (for M5b's clean-up and organize).
+- **Half-written files**: each download notes its own `.part`; ones a crash left are removed at
+  the next start once unchanged for 10 minutes; a user's own `.partial` is never touched.
+- **Saved state that survives damage**: a damaged settings or history file is set aside as
+  `<name>.bad-<time>` and that part starts fresh; the shared settings file records its format
+  version and is replaced in one step (here: `config.json`, `library.json`, saved tasks).
+
 A task's states, as `src/tasks/manager.rs` has them:
 
 ```mermaid
@@ -320,6 +350,15 @@ online 3DS at once**, not one console per click.
   computer and on the 3DS.
 - Delete and launch titles from the console's title list.
 - Offer the update of vcinject Link when it is older than the app expects.
+- **From ps5upload** (compared 2026-12-16, ps5upload 12.4.17 to 13.1.38):
+  - Installing several packages lists them with their total size, base game first, then update,
+    then DLC, each its own task; each package shows "Installed", "Older than installed" or
+    "Reinstall" against what the console has (here: CIAs against `consoles.json`).
+  - Updating the companion: a notice with a button; automatic sends only while nothing runs on
+    the console, a few per hour, never an older version over a newer one; the new copy waits
+    until the old one has stopped.
+  - Consoles that are off get a small check, less often after a minute; drops again and again
+    within minutes give a note with likely causes (USB 3 drives disturb 2.4 GHz Wi-Fi).
 
 ### M1c · Copy many games to a drive (S)
 
@@ -339,6 +378,19 @@ online 3DS at once**, not one console per click.
   console or drive, nothing extracted to the computer's disk first; a job that won't fit is
   refused up front, counting what is already there (here: the drive's free space is checked, a
   game partly there isn't counted).
+- **From ps5upload** (compared 2026-12-16, ps5upload 12.4.17 to 13.1.38):
+  - **A target that is already there**: Replace, Resume, Merge or Another folder; files keep
+    their modified time, so copying the same folder again skips files of the same size and time.
+    On a target that ignores case (FAT32, exFAT) two names that differ only in capitals stop the
+    copy and are named, instead of one silently winning.
+  - **Free space per target**: a warning under about 1.2 times the size needed, every possible
+    drive listed with its free space, GB against GiB explained (the Wii and the SD card count in
+    GiB, the Finder in GB).
+  - **Choose files in an archive**: what a zip, 7z or RAR holds, with checkboxes (a game with its
+    update and DLC CIAs, a zip of several ROMs).
+  - **Free the archive's space while unpacking** (off by default): after checking the whole
+    archive, each volume is deleted once everything in it is out; for unpacking on a nearly full
+    drive.
 
 ### M2 · Game databases (M)
 
@@ -360,6 +412,19 @@ online 3DS at once**, not one console per click.
   The same here would make 7-Zip and `unar`/`lsar` unnecessary; the exception is needed only for
   that helper's own code, not for TinyWiiBackupManager's. Replaces the `unar`/`lsar` fallback.
 - Real names for the ~700 entries that are only a title ID today.
+- **From ps5upload** (compared 2026-12-16, ps5upload 12.4.17 to 13.1.38):
+  - **A rule book for the scan, with shared test cases**: `docs/library-rules.md` says what an
+    item is, which folders are walked, how parts make one game, what a duplicate is; each odd
+    layout from a real report is a case file (`tests/library-cases/*.json`) with the items and
+    games expected. Here: Redump, then GameTDB, then the file; vWii; Loadiine packs; every odd
+    folder of the real collection as a case.
+  - **Scanner rules**: never walk `#recycle`, `@eaDir`, `#snapshot`, `System Volume Information`,
+    `lost+found`; a split archive (`.7z.001`, `.part1.rar`, `.r00`) is one item; walk 12 levels
+    and say when something lies deeper; each top folder gets its own share of the budget; a
+    source that drops mid-scan keeps the last result; an unreadable item is "not known yet" and
+    read again at the next scan.
+  - **Archives safely**: paths with `..` refused, crafted archives that would hang or fill memory
+    refused, passwords never kept in a saved file and wiped after use.
 - From vcinject (compared 2026-11-10), for the ROMs of the older consoles (Game Boy to Mega Drive):
   - The library remembers each file's checksum (CRC32, SHA-1) and cartridge serial, so a renamed or
     moved file is recognised without being read again (today: name and size), and the game info
@@ -584,6 +649,9 @@ be fixed from a second copy, which the library knows about.
   gamestation), take the good blocks from each, and keep the result only if its hash is in the
   Redump list. Never overwrite the original; write a new file. Without a second copy the only way
   is a new dump from the disc.
+- **From ps5upload** (compared 2026-12-16): a bad copy in plain numbers ("56,116 of 1,529,208 blocks don't match
+  (3.7%, about 3.43 GB)"), the technical lines under Details; and a "Something wrong?" check per
+  game that runs the usual reasons in order, each OK, problem or can't tell, with what to do.
 - Maybe later: put a removed update partition back from another game of the same region whose
   partition is byte-identical.
 - Both discs of a GameCube game on two discs (`game.iso` and `disc2.iso`) are hashed, and the
@@ -676,6 +744,11 @@ deletes files runs as a task (M1a) and shows a preview first.
 - **From vcinject** (compared 2026-11-10): *Zip* packs every unpacked ROM into its own .zip next
   to it (the original is deleted only after its zip was verified); *Names* renames identified ROMs
   to their release name; a ROM can be marked as *self-dumped*.
+- **From ps5upload** (compared 2026-12-16): "Choose the copy to keep" lists each copy with kind, size and place,
+  keeping one by itself only when they are identical; Organize checks each file again just before
+  moving it and has "Undo last organize"; removed copies go to an app trash on the same drive,
+  restorable for 7 days; a source goes to the trash only after every byte of its copy was read
+  back.
 - The layout of devices (drives, SD cards) stays what the console expects (M1b); the layout here
   is for the collection on the computer.
 
@@ -686,6 +759,11 @@ deletes files runs as a task (M1a) and shows a preview first.
   30 days).
 - Saves are versioned (timestamp, console they came from, checksum); ROMs and discs are only
   copied once and checked by checksum afterwards.
+- **From ps5upload** (compared 2026-12-16), for saves: a console's backups in its own folder, so "versions to keep"
+  counts per console; a save counts as changed when its time or size differs either way (a wrong
+  clock doesn't hide it); a new console isn't backed up before asking, with how many saves and
+  how big; a backup waits until the save was left alone for a few minutes; files are written in
+  full before they replace the old one; an interrupted backup can be continued.
 - A status per game and per rule: backed up, outdated, never; a report of what isn't backed up
   anywhere (e.g. "37 games exist only on gamestation").
 - Restoring picks a version and a target (a source folder, a drive, a console over Link).
@@ -837,6 +915,9 @@ The SD card of a 3DS, a Wii or a Wii U becomes a device in My Consoles, like a d
 sees what is on it, keeps backups of it and sets up new cards. Builds on M1b (format and layout).
 
 **Recognising a card and its console**
+- **From ps5upload** (compared 2026-12-16): a drive the user names is known by its serial number; when none can
+  be read, a small hidden ID file at its top, written only on drives the user named. Here also
+  for Wii and GameCube drives that mount under changing paths.
 - By its content, not its name: 3DS (`Nintendo 3DS/`, `boot.firm`, `luma/`, `3ds/`, `cias/`),
   Wii (`apps/`, `private/wii/`, `wad/`, BootMii's `bootmii/`), Wii U (`wiiu/`,
   `wiiu/environments/aroma/`, `wiiu/apps/`, `wiiu/plugins/`), or a mix (a Wii U card often
@@ -1057,6 +1138,11 @@ flowchart TB
 - **Security**: login (form or basic auth), an API key for scripts, "no login on the local
   network" as an option like the *arr apps; meant for the home network, HTTPS through a reverse
   proxy.
+- **From ps5upload** (compared 2026-12-16), for the Docker image: at start the log names every folder the
+  container's user can't write, with the `chown` to run; the data folder set by one variable;
+  the file picker hides the app's own folder and lists every mounted disk; the web UI can go on a
+  phone's home screen and reloads to a new version when idle; optional HTTPS with a self-signed
+  certificate whose fingerprint Settings shows; the API's types generated from the Rust types.
 - **What changes in a container**:
   - Finding consoles needs UDP broadcast/mDNS: `network_mode: host`, or consoles entered by IP.
   - Formatting disks (M1b) isn't offered; the server works with folders and shares.
@@ -1147,7 +1233,8 @@ flowchart LR
   that. What changed since the last comparison (`git log <last commit>..HEAD`, its changelog
   and release notes) is read; what this app could use goes into the milestone it belongs to as
   a "From ps5upload" item with the date, and anything that changes a decision goes to "Open
-  questions". Last comparison: 2026-11-14, ps5upload at 583cb971 (update this line each time).
+  questions". Last comparison: 2026-12-16, ps5upload at 79a4740d (13.1.38; the one before:
+  2026-11-14 at 583cb971, 12.4.16). Update this line each time.
 - `ava1` needs `ring`; whether the Windows XP build (`i686-win7`, "legacy") can have it, or the
   PS5 is left out there.
 - ps5upload releases almost daily: how often the pinned helper is moved.
