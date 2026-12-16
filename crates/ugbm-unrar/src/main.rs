@@ -157,7 +157,7 @@ impl<W: Write> Out<W> {
 // program has no other dependency that pulls that library in, so it names it itself.
 #[cfg(windows)]
 #[link(name = "advapi32")]
-extern "system" {}
+unsafe extern "system" {}
 
 fn main() {
     if std::env::args().nth(1).as_deref() == Some("--version") {
