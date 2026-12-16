@@ -61,6 +61,7 @@ start from `main` and only see what is there, so the update goes to `main` in it
     p22["#22 M1a+ · notifications"] --> main
     p71["#71 M2 · library cards"] --> main
     p83["#83 M2 · disc covers"] --> p71
+    p88["#88 M2 · title screens, logos"] --> p83
     p74["#74 M2 · RAR/7z helper"] --> main
   ```
 
@@ -201,17 +202,24 @@ start from `main` and only see what is there, so the update goes to `main` in it
   Windows), fixed; and ps5upload's message when Windows blocks the unsigned helper (Smart App
   Control, its 12.6.23) taken over into `src/library/rar.rs`. The files taken over were checked
   against ps5upload's 79a4740d: `unrar` and `ps5upload-unrar` unchanged, `sevenz-rust2` only got
-  an addition this app doesn't use (`third_party/README.md`).
+  an addition this app doesn't use (`third_party/README.md`). Also fixed there: a zip under a
+  ROM's name (`game.gba`) was read only through 7-Zip (`read_rom` knew zips by extension; the
+  same on `main` since #59), so `a_zipped_rom_is_read_like_an_unpacked_one` fails without 7-Zip
+  on every branch but #74 (CI's runners have 7-Zip; in a cloud container `apt-get install 7zip`).
 - **ps5upload looked through for ideas on 2026-12-16** (12.4.17 to 13.1.38, at 79a4740d): new
   "From ps5upload (compared 2026-12-16)" items in the roadmap's testing part, M1a, M1, M1c, M2,
   M2b, M5b, M1d and M9. Next look due in a few weeks.
-- **Next in the cloud** (no Mac needed): more artwork in M2 (see "Eleventh pull request" in the
-  roadmap: title screens and logos; discs inside RAR/7z, whose game ID isn't read), on top of
-  #83 while #71 and #83 are open. Anything on the 3DS side (vcinject Link 14) waits for the
+- **Title screens and logos: the draft #88** (`claude/m2-title-screens`, on top of #83; retarget
+  after #83): the "Info" window of a known ROM shows libretro's title screen and logo, loaded
+  when it opens; `artwork.rs` fetches any `Thumbnail` kind. Not seen in the window (the cloud
+  can't reach libretro's thumbnails): the maintainer looks at it on the Linux computer (GBA,
+  "Info"), then a test log entry.
+- **Next in the cloud** (no Mac needed): in M2, discs inside RAR/7z, whose game ID isn't read
+  (see "Twelfth pull request" in the roadmap), on top of #88 while #71, #83 and #88 are open. Anything on the 3DS side (vcinject Link 14) waits for the
   maintainer's decision.
 - **Branches**: GitHub deletes a pull request's branch when it is merged (seen 2026-11-13).
-  Left besides `main`: the branches of the open pull requests (#11, #13, #22, #49, #69,
-  #71, #74, #83). A session on
+  Left besides `main`: the branches of the open pull requests (#11, #13, #22, #49, #71, #74,
+  #83, #88). A session on
   the maintainer's Linux computer can delete a remote branch (`git push origin --delete`) when
   the maintainer asks for it. The local `feature/task-manager` on the Mac
   goes once #11 is merged. A clone in a cloud session is shallow (50 commits): `git fetch
