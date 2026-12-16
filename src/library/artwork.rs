@@ -1,11 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Yanik Fuchs <yanik.fuchs@me.com>
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! Box art of the ROMs the game databases know, from libretro's thumbnail server
-//! (`thumbnails.libretro.com/<list>/Named_Boxarts/<release>.png`), found by the release's name.
-//! Each picture is downloaded once, made smaller and kept as a JPEG in `covers/libretro/` in the
-//! data folder; a release the server has no picture of is asked for again after a month. The
-//! library shows them turned as a box seen at an angle, like the Wii and GameCube covers.
+//! Box art, title screens and logos of the ROMs the game databases know, from libretro's
+//! thumbnail server (`thumbnails.libretro.com/<list>/Named_Boxarts/<release>.png`, likewise
+//! `Named_Titles` and `Named_Logos`), found by the release's name. Each picture is downloaded
+//! once and kept in `covers/libretro/` in the data folder: a box art made smaller as a JPEG,
+//! title screens and logos as PNGs; a release the server has no picture of is asked for again
+//! after a month. The library shows the box art turned as a box seen at an angle, like the Wii
+//! and GameCube covers; the game info shows the title screen and the logo too.
 //!
 //! Wii and GameCube discs show the same cover as the drive's games: GameTDB's `cover3D` by
 //! game ID, kept in the data folder's `covers/` ([`covers`]), so a game on the drive and in the
@@ -33,13 +35,47 @@ use wii_disc_info::game_id::GameID;
 
 const THUMBNAILS: &str = "https://thumbnails.libretro.com/";
 
-/// The kind of picture: libretro also has `Named_Titles` (title screens), `Named_Snaps` and
-/// `Named_Logos`
-const BOXARTS: &str = "Named_Boxarts";
+/// A kind of picture on the thumbnail server (it also has `Named_Snaps`, pictures of play)
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Thumbnail {
+    /// the box, shown in the lists and the game info
+    Boxart,
+    /// the title screen, shown in the game info
+    Title,
+    /// the game's logo (mostly with a transparent background), shown in the game info
+    Logo,
+}
 
-/// The longer side of a kept picture, in pixels: the server's are up to about 1000, the library
-/// shows them at 48
-const KEPT_SIZE: u32 = 256;
+impl Thumbnail {
+    /// Its folder on the server and in the data folder
+    fn folder(self) -> &'static str {
+        match self {
+            Self::Boxart => "Named_Boxarts",
+            Self::Title => "Named_Titles",
+            Self::Logo => "Named_Logos",
+        }
+    }
+
+    /// How it is kept: a box art is a photo, which a PNG of 256 pixels keeps in about 120 KB, a
+    /// JPEG in about 20; a title screen is pixels that a JPEG would blur, a logo needs its
+    /// transparency
+    fn extension(self) -> &'static str {
+        match self {
+            Self::Boxart => "jpg",
+            Self::Title | Self::Logo => "png",
+        }
+    }
+
+    /// The longer side of a kept picture, in pixels: the server's are up to about 1000; the
+    /// library shows box art at 48, the game info at 200, a title screen at 144 (they are
+    /// 160 × 144 to 256 × 224 as the consoles drew them), a logo at 60
+    fn kept_size(self) -> u32 {
+        match self {
+            Self::Boxart => 256,
+            Self::Title | Self::Logo => 512,
+        }
+    }
+}
 
 /// The quality a kept picture is saved with
 const JPEG_QUALITY: u8 = 85;
@@ -73,25 +109,31 @@ fn encode(text: &str) -> String {
     encoded
 }
 
-/// The box art of a release on the thumbnail server; `platform` is its list's
-fn boxart_url(platform: Platform, release: &str) -> Option<String> {
+/// A picture of a release on the thumbnail server; `platform` is its list's
+fn thumbnail_url(kind: Thumbnail, platform: Platform, release: &str) -> Option<String> {
     let list = romdb::list_name(platform)?;
     Some(format!(
-        "{THUMBNAILS}{}/{BOXARTS}/{}.png",
+        "{THUMBNAILS}{}/{}/{}.png",
         encode(list),
+        kind.folder(),
         encode(&file_name(release))
     ))
 }
 
-/// Where the box art of a release is kept in the data folder
-pub fn boxart_path(data_dir: &Path, platform: Platform, release: &str) -> Option<PathBuf> {
+/// Where a picture of a release is kept in the data folder
+pub fn thumbnail_path(
+    data_dir: &Path,
+    kind: Thumbnail,
+    platform: Platform,
+    release: &str,
+) -> Option<PathBuf> {
     let list = romdb::list_name(platform)?;
     Some(
         data_dir
             .join("covers/libretro")
             .join(list)
-            .join(BOXARTS)
-            .join(format!("{}.jpg", file_name(release))),
+            .join(kind.folder())
+            .join(format!("{}.{}", file_name(release), kind.extension())),
     )
 }
 
@@ -100,7 +142,7 @@ fn missing_marker(path: &Path) -> PathBuf {
     path.with_added_extension("missing")
 }
 
-/// What became of asking for a box art
+/// What became of asking for a picture
 #[derive(Debug, PartialEq, Eq)]
 pub enum Fetched {
     /// kept at this path (also when it was there already)
@@ -109,40 +151,48 @@ pub enum Fetched {
     Missing,
 }
 
-/// The box art of a release: the one kept, else downloaded from the thumbnail server and kept;
+/// A picture of a release: the one kept, else downloaded from the thumbnail server and kept;
 /// blocking. An error when the server doesn't answer (no network): nothing is noted then.
 ///
 /// The server's names lag behind the lists' ("Metroid - Zero Mission (USA)" for today's "(USA,
 /// Australia)"), so when it has no picture by the release's name, the one of the same game in
 /// its folder's listing is taken ([`closest`]).
-pub fn fetch_boxart(data_dir: &Path, platform: Platform, release: &str) -> Result<Fetched> {
+pub fn fetch_thumbnail(
+    data_dir: &Path,
+    kind: Thumbnail,
+    platform: Platform,
+    release: &str,
+) -> Result<Fetched> {
     let (Some(path), Some(url), Some(list)) = (
-        boxart_path(data_dir, platform, release),
-        boxart_url(platform, release),
+        thumbnail_path(data_dir, kind, platform, release),
+        thumbnail_url(kind, platform, release),
         romdb::list_name(platform),
     ) else {
         return Ok(Fetched::Missing);
     };
     let other = || {
-        let names = listing(data_dir, list)?;
+        let names = listing(data_dir, list, kind)?;
         Ok(closest(&file_name(release), &names).map(|name| {
             format!(
-                "{THUMBNAILS}{}/{BOXARTS}/{}.png",
+                "{THUMBNAILS}{}/{}/{}.png",
                 encode(list),
+                kind.folder(),
                 encode(name)
             )
         }))
     };
-    fetch(&path, &url, other, |url| http::get_bytes(url, MAX_DOWNLOAD))
+    fetch(&path, &url, kind, other, |url| {
+        http::get_bytes(url, MAX_DOWNLOAD)
+    })
 }
 
-/// The names of the box arts in a list's folder on the server (without `.png`), from its listing
-/// (an HTML page of about 2 MB), kept for a month next to the list's box arts
-fn listing(data_dir: &Path, list: &str) -> Result<Vec<String>> {
+/// The names of the pictures of a kind in a list's folder on the server (without `.png`), from
+/// its listing (an HTML page of about 2 MB), kept for a month next to the list's pictures
+fn listing(data_dir: &Path, list: &str, kind: Thumbnail) -> Result<Vec<String>> {
     let kept = data_dir
         .join("covers/libretro")
         .join(list)
-        .join(format!("{BOXARTS}.txt"));
+        .join(format!("{}.txt", kind.folder()));
     let fresh = fs::metadata(&kept)
         .and_then(|m| m.modified())
         .ok()
@@ -155,7 +205,7 @@ fn listing(data_dir: &Path, list: &str) -> Result<Vec<String>> {
     // a list's folder is never empty: without it (as during an outage of the server on
     // 2026-11-30, when every folder answered 404) nothing is noted as missing, so the next scan
     // asks again
-    let url = format!("{THUMBNAILS}{}/{BOXARTS}/", encode(list));
+    let url = format!("{THUMBNAILS}{}/{}/", encode(list), kind.folder());
     let Some(page) = http::get_bytes(&url, MAX_DOWNLOAD)? else {
         bail!("the thumbnail server has no folder {url}");
     };
@@ -254,6 +304,7 @@ fn closest<'a>(wanted: &str, names: &'a [String]) -> Option<&'a str> {
 fn fetch(
     path: &Path,
     url: &str,
+    kind: Thumbnail,
     other: impl FnOnce() -> Result<Option<String>>,
     get: impl Fn(&str) -> Result<Option<Vec<u8>>>,
 ) -> Result<Fetched> {
@@ -280,18 +331,33 @@ fn fetch(
     let Ok(picture) = image::load_from_memory_with_format(&data, ImageFormat::Png) else {
         bail!("{url} isn't a PNG");
     };
-    let picture = if picture.width().max(picture.height()) > KEPT_SIZE {
-        picture.resize(KEPT_SIZE, KEPT_SIZE, FilterType::Triangle)
-    } else {
-        picture
+    let size = kind.kept_size();
+    let larger = picture.width().max(picture.height()) > size;
+    let kept = match kind {
+        Thumbnail::Boxart => {
+            let picture = if larger {
+                picture.resize(size, size, FilterType::Triangle)
+            } else {
+                picture
+            };
+            let mut jpeg = Vec::new();
+            JpegEncoder::new_with_quality(&mut jpeg, JPEG_QUALITY)
+                .encode_image(&picture.to_rgb8())?;
+            jpeg
+        }
+        // as the server has it, unless it is larger than shown
+        Thumbnail::Title | Thumbnail::Logo if !larger => data,
+        Thumbnail::Title | Thumbnail::Logo => {
+            let mut png = Vec::new();
+            picture
+                .resize(size, size, FilterType::Triangle)
+                .write_to(&mut std::io::Cursor::new(&mut png), ImageFormat::Png)?;
+            png
+        }
     };
-    // kept as a JPEG: a box art is a photo, which a PNG of 256 pixels keeps in about 120 KB, a
-    // JPEG in about 20
-    let mut jpeg = Vec::new();
-    JpegEncoder::new_with_quality(&mut jpeg, JPEG_QUALITY).encode_image(&picture.to_rgb8())?;
 
     let mut file = tempfile::NamedTempFile::new_in(folder)?;
-    file.write_all(&jpeg)?;
+    file.write_all(&kept)?;
     file.persist(path)?;
     let _ = fs::remove_file(&marker);
     Ok(Fetched::Kept(path.to_path_buf()))
@@ -319,11 +385,45 @@ fn art_of(item: &LibraryItem) -> Option<Art> {
     (found.how != Match::Serial).then(|| Art::Release(found.platform, found.release.clone()))
 }
 
+/// The release whose box art, title screen and logo an item shows, when the databases know it by
+/// its checksum
+pub fn release_of(item: &LibraryItem) -> Option<(Platform, String)> {
+    match art_of(item)? {
+        Art::Release(platform, release) => Some((platform, release)),
+        Art::Disc(_) => None,
+    }
+}
+
+/// The title screen and logo of a release, for the game info
+#[derive(Debug, Clone, Default)]
+pub struct Extras {
+    pub title: Option<widget::image::Handle>,
+    pub logo: Option<widget::image::Handle>,
+}
+
+/// The title screen and logo of a release: kept, else downloaded and kept; blocking. One the
+/// server doesn't have, or can't send (no network), is left out.
+pub fn extras(data_dir: &Path, platform: Platform, release: &str) -> Extras {
+    let one = |kind: Thumbnail| match fetch_thumbnail(data_dir, kind, platform, release) {
+        Ok(Fetched::Kept(path)) => fs::read(path).ok().map(widget::image::Handle::from_bytes),
+        Ok(Fetched::Missing) => None,
+        Err(e) => {
+            eprintln!("WARNING: {}: {e:#}", kind.folder());
+            None
+        }
+    };
+    Extras {
+        title: one(Thumbnail::Title),
+        logo: one(Thumbnail::Logo),
+    }
+}
+
 /// Whether the picture of `art` is kept in the data folder
 fn is_kept(data_dir: &Path, art: &Art) -> bool {
     match art {
         Art::Release(platform, release) => {
-            boxart_path(data_dir, *platform, release).is_some_and(|path| path.is_file())
+            thumbnail_path(data_dir, Thumbnail::Boxart, *platform, release)
+                .is_some_and(|path| path.is_file())
         }
         Art::Disc(id) => covers::cover_path(&data_dir.join("covers"), *id).is_file(),
     }
@@ -475,10 +575,12 @@ fn picture(
     preferred_language: PreferredLanguage,
 ) -> Result<Option<widget::image::Handle>> {
     match art {
-        Art::Release(platform, release) => match fetch_boxart(data_dir, *platform, release)? {
-            Fetched::Kept(path) => turned(&path).map(Some),
-            Fetched::Missing => Ok(None),
-        },
+        Art::Release(platform, release) => {
+            match fetch_thumbnail(data_dir, Thumbnail::Boxart, *platform, release)? {
+                Fetched::Kept(path) => turned(&path).map(Some),
+                Fetched::Missing => Ok(None),
+            }
+        }
         Art::Disc(id) => match fetch_disc_cover(data_dir, *id, preferred_language)? {
             Fetched::Kept(path) => Ok(Some(widget::image::Handle::from_bytes(fs::read(path)?))),
             Fetched::Missing => Ok(None),
@@ -495,7 +597,12 @@ mod tests {
     #[test]
     fn a_release_s_box_art_is_found_by_its_name() {
         assert_eq!(
-            boxart_url(Platform::GameBoyAdvance, "Metroid Fusion (USA)").as_deref(),
+            thumbnail_url(
+                Thumbnail::Boxart,
+                Platform::GameBoyAdvance,
+                "Metroid Fusion (USA)"
+            )
+            .as_deref(),
             Some(
                 "https://thumbnails.libretro.com/Nintendo%20-%20Game%20Boy%20Advance/\
                  Named_Boxarts/Metroid%20Fusion%20%28USA%29.png"
@@ -506,7 +613,21 @@ mod tests {
             file_name("Zeta: \\\"Quest\\\" & More? (USA)"),
             "Zeta_ _Quest_ _ More_ (USA)"
         );
-        assert_eq!(boxart_url(Platform::WiiU, "x"), None);
+        assert_eq!(thumbnail_url(Thumbnail::Boxart, Platform::WiiU, "x"), None);
+
+        // title screens and logos are in their own folders, and kept as PNGs
+        assert_eq!(
+            thumbnail_url(Thumbnail::Logo, Platform::GameBoy, "Tetris (World)").as_deref(),
+            Some(
+                "https://thumbnails.libretro.com/Nintendo%20-%20Game%20Boy/\
+                 Named_Logos/Tetris%20%28World%29.png"
+            )
+        );
+        let dir = Path::new("data");
+        assert_eq!(
+            thumbnail_path(dir, Thumbnail::Title, Platform::GameBoy, "Tetris (World)"),
+            Some(dir.join("covers/libretro/Nintendo - Game Boy/Named_Titles/Tetris (World).png"))
+        );
     }
 
     fn no_other() -> Result<Option<String>> {
@@ -550,14 +671,17 @@ mod tests {
         let get = |url: &str| Ok((url == "other").then(|| png(4, 4)));
         let other = || Ok(Some("other".to_string()));
         assert_eq!(
-            fetch(&path, "exact", other, get).unwrap(),
+            fetch(&path, "exact", Thumbnail::Boxart, other, get).unwrap(),
             Fetched::Kept(path.clone())
         );
 
         // neither there: noted as missing
         let path = dir.path().join("Named_Boxarts/Nothing (USA).jpg");
         let other = || Ok(Some("gone".to_string()));
-        assert_eq!(fetch(&path, "exact", other, get).unwrap(), Fetched::Missing);
+        assert_eq!(
+            fetch(&path, "exact", Thumbnail::Boxart, other, get).unwrap(),
+            Fetched::Missing
+        );
         assert!(missing_marker(&path).exists());
     }
 
@@ -581,7 +705,7 @@ mod tests {
         };
 
         assert_eq!(
-            fetch(&path, "u", no_other, get).unwrap(),
+            fetch(&path, "u", Thumbnail::Boxart, no_other, get).unwrap(),
             Fetched::Kept(path.clone())
         );
         let kept = image::open(&path).unwrap();
@@ -589,10 +713,37 @@ mod tests {
 
         // kept: not asked again
         assert_eq!(
-            fetch(&path, "u", no_other, get).unwrap(),
+            fetch(&path, "u", Thumbnail::Boxart, no_other, get).unwrap(),
             Fetched::Kept(path.clone())
         );
         assert_eq!(asked.get(), 1);
+    }
+
+    #[test]
+    fn a_title_screen_is_kept_as_the_server_has_it_unless_it_is_large() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("Named_Titles/Game (USA).png");
+        let small = png(160, 144);
+        assert_eq!(
+            fetch(&path, "u", Thumbnail::Title, no_other, |_| Ok(Some(
+                small.clone()
+            )))
+            .unwrap(),
+            Fetched::Kept(path.clone())
+        );
+        assert_eq!(fs::read(&path).unwrap(), small);
+
+        let path = dir.path().join("Named_Logos/Game (USA).png");
+        fetch(&path, "u", Thumbnail::Logo, no_other, |_| {
+            Ok(Some(png(1024, 256)))
+        })
+        .unwrap();
+        let kept = image::open(&path).unwrap();
+        assert_eq!((kept.width(), kept.height()), (512, 128));
+        assert_eq!(
+            image::guess_format(&fs::read(&path).unwrap()).unwrap(),
+            ImageFormat::Png
+        );
     }
 
     #[test]
@@ -601,12 +752,17 @@ mod tests {
         let path = dir.path().join("Named_Boxarts/Game (USA).jpg");
 
         // no network: an error, nothing noted, asked again next time
-        assert!(fetch(&path, "u", no_other, |_| bail!("offline")).is_err());
+        assert!(
+            fetch(&path, "u", Thumbnail::Boxart, no_other, |_| bail!(
+                "offline"
+            ))
+            .is_err()
+        );
         assert!(!missing_marker(&path).exists());
 
         // the server has none: noted, and not asked again for a month
         assert_eq!(
-            fetch(&path, "u", no_other, |_| Ok(None)).unwrap(),
+            fetch(&path, "u", Thumbnail::Boxart, no_other, |_| Ok(None)).unwrap(),
             Fetched::Missing
         );
         assert!(missing_marker(&path).exists());
@@ -615,12 +771,20 @@ mod tests {
             asked.set(true);
             Ok(Some(png(8, 8)))
         };
-        assert_eq!(fetch(&path, "u", no_other, get).unwrap(), Fetched::Missing);
+        assert_eq!(
+            fetch(&path, "u", Thumbnail::Boxart, no_other, get).unwrap(),
+            Fetched::Missing
+        );
         assert!(!asked.get());
 
         // something that isn't a PNG (a server's error page) isn't kept
         let other = dir.path().join("Named_Boxarts/Other (USA).jpg");
-        assert!(fetch(&other, "u", no_other, |_| Ok(Some(b"<html>".to_vec()))).is_err());
+        assert!(
+            fetch(&other, "u", Thumbnail::Boxart, no_other, |_| {
+                Ok(Some(b"<html>".to_vec()))
+            })
+            .is_err()
+        );
         assert!(!other.exists() && !missing_marker(&other).exists());
     }
     fn disc(platform: Platform, id: Option<ItemId>) -> LibraryItem {

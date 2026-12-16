@@ -567,6 +567,22 @@ so the next scan asks again. On the real collection: 124 game IDs, 120 covers, 4
 (all four custom Guitar Hero discs with made-up IDs). Still open: archives (RAR/7z) of discs, whose
 game ID isn't read; title screens and logos.
 
+**Twelfth pull request** (2026-12-16, branch `claude/m2-title-screens`, on top of the eleventh):
+title screens and logos. The box art code (`src/library/artwork.rs`) now fetches any of
+libretro's kinds of picture (`Thumbnail`: `Named_Boxarts`, `Named_Titles`, `Named_Logos`), with
+the same search under an older name, the same month before asking again for one the server
+doesn't have, and kept in `covers/libretro/<list>/<kind>/`: box art as a JPEG of 256 pixels as
+before, title screens and logos as PNGs (title screens are pixels a JPEG blurs, logos are
+transparent), as the server has them unless larger than 512 pixels. They aren't loaded after a
+scan, only when a ROM's "Info" opens (`Message::GotLibraryExtras`, kept for the session in
+`LibraryState::extras`); the window then shows the title screen 144 pixels high, drawn with
+nearest-neighbour so the pixels stay sharp, and the logo 60 high, and grows to 560 pixels. Tried
+only in the tests: the cloud session can't reach libretro's thumbnail server, so whether every
+list has a `Named_Logos` folder, and how the window looks, is for the maintainer to see on the
+Linux computer (filter GBA in the library, open "Info"). A list without the folder shows no logo
+and asks again at the next "Info". Still open: archives (RAR/7z) of discs, whose game ID isn't
+read.
+
 ### M2b · Explain and repair bad dumps (M) – after M2
 
 Today the game info's "SHA1" button only says "Hash mismatch" (a dump's SHA-1 against the Redump

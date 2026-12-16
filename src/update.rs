@@ -154,7 +154,28 @@ impl AppState {
                 Task::none()
             }
             Message::OpenLibraryInfo(path) => {
+                let release = self
+                    .library
+                    .items
+                    .iter()
+                    .find(|item| item.path == path)
+                    .and_then(artwork::release_of)
+                    .filter(|release| !self.library.extras.contains_key(release));
                 self.current_modal = Some(Modal::LibraryInfo(path));
+                match release {
+                    Some((platform, release)) => {
+                        let data_dir = self.data_dir;
+                        let asked = release.clone();
+                        Task::perform(
+                            smol::unblock(move || artwork::extras(data_dir, platform, &asked)),
+                            move |extras| Message::GotLibraryExtras(platform, release, extras),
+                        )
+                    }
+                    None => Task::none(),
+                }
+            }
+            Message::GotLibraryExtras(platform, release, extras) => {
+                self.library.extras.insert((platform, release), extras);
                 Task::none()
             }
             Message::OpenGameInfo(game) => {

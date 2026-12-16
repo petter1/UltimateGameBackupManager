@@ -3,7 +3,7 @@
 
 use crate::util::size::size_str;
 use crate::{
-    library::LibraryItem,
+    library::{LibraryItem, artwork},
     message::Message,
     state::AppState,
     ui::{
@@ -67,6 +67,29 @@ pub fn library_info<'a>(item: &'a LibraryItem, state: &'a AppState) -> Element<'
         facts = facts.push(text("Only in the cloud: not read yet"));
     }
 
+    // the title screen and the logo, once loaded (opening the info asks for them)
+    let extras = artwork::release_of(item)
+        .and_then(|release| state.library.extras.get(&release))
+        .filter(|extras| extras.title.is_some() || extras.logo.is_some())
+        .map(|extras| {
+            row![
+                extras.title.as_ref().map(|handle| {
+                    // drawn in pixels as the console did, not blurred
+                    image(handle)
+                        .height(144)
+                        .filter_method(image::FilterMethod::Nearest)
+                }),
+                extras
+                    .logo
+                    .as_ref()
+                    .map(|handle| image(handle).height(60).width(Length::Fill)),
+            ]
+            .spacing(20)
+            .padding([0, 20])
+            .align_y(Alignment::Center)
+        });
+    let height = if extras.is_some() { 560 } else { 400 };
+
     let cover: Element<'_, Message> = match &item.icon {
         Some(handle) => image(handle).height(200).into(),
         None => item_icon(item).widget().size(96).into(),
@@ -115,6 +138,7 @@ pub fn library_info<'a>(item: &'a LibraryItem, state: &'a AppState) -> Element<'
                 .padding(20)
                 .spacing(20)
                 .align_y(Alignment::Center),
+            extras,
             space::vertical(),
             rule::horizontal(1),
             row![
@@ -132,7 +156,7 @@ pub fn library_info<'a>(item: &'a LibraryItem, state: &'a AppState) -> Element<'
             .align_y(Alignment::Center)
         ]
         .width(600)
-        .height(400),
+        .height(height),
     )
     .padding(0)
     .into()

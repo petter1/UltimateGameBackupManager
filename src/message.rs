@@ -107,6 +107,8 @@ pub enum Message {
     /// the release's entry in libretro-database: the list's platform and the release's name
     OpenRelease(Platform, String),
     OpenLibraryInfo(PathBuf),
+    /// a release's title screen and logo for the game info: the list's platform, the release
+    GotLibraryExtras(Platform, String, crate::library::artwork::Extras),
     CopyShownToDrive,
     GotDrives(Vec<Drive>),
     OpenDrive(PathBuf, Page),
