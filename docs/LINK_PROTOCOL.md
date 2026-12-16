@@ -24,6 +24,33 @@ consoles, with a few additions so that it can describe more than one console.
 The companion only moves raw data: title lists, files, icons, install streams. Everything is parsed
 on the computer, so companion apps stay small and rarely need an update.
 
+A typical session, from finding a 3DS to starting a title:
+
+```mermaid
+sequenceDiagram
+  participant C as Ultimate Game Backup Manager
+  participant L as Companion app, e.g. vcinject Link
+  Note over C,L: Discovery, UDP port 34013
+  loop every 0.4 s for about 2 s
+    C-)L: ugbm? and vcinject? to the broadcast addresses and known consoles
+  end
+  L--)C: ugbm-link (vcinject-link up to version 13), port=34013 and the info keys
+  Note over C: No answer: TCP to port 34013 on every /24 address.<br/>A console stays online for 35 s after its last answer.
+  Note over C,L: Connection, TCP: one at a time, requests answered in order
+  C->>L: 1 info
+  L-->>C: result 0, text: app, version, proto, console, commands …
+  C->>L: 2 titles
+  L-->>C: 40-byte records
+  C->>L: 12 metadata batch
+  L-->>C: per title u32 size and the SMDH
+  C->>L: 19 install stream: location, u64 size (planned, 7 install today)
+  C->>L: size raw bytes, no other request meanwhile
+  Note over L: draws its own progress bar
+  L-->>C: one answer at the end
+  C->>L: 18 launch
+  L-->>C: answer, then the connection ends
+```
+
 ## Conventions
 
 - Integers are **little endian** on the wire, on every console. The Wii and the Wii U are big
@@ -107,6 +134,16 @@ ignore what it doesn't know.
 
 The protocol version only changes when framing or discovery change in a way an old client can't
 handle. New commands don't change it.
+
+```mermaid
+flowchart LR
+  want["The client needs<br/>command N"] --> listed{"N in info's commands?<br/>missing: guess from<br/>proto and version"}
+  listed -- yes --> send["Send N"] --> result{"Result"}
+  result -- "0" --> ok(["Use the payload"])
+  result -- "0xE0000004<br/>unknown command" --> older
+  result -- "other code" --> err(["Error: the console's code<br/>or 0xE00000xx"])
+  listed -- no --> older(["Fall back to an older command,<br/>or offer an update of the companion"])
+```
 
 ## Commands
 
