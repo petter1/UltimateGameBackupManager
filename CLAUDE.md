@@ -44,6 +44,29 @@ Handover between sessions; the session that changes the state updates this secti
 start from `main` and only see what is there, so the update goes to `main` in its own small
 `docs/` pull request (merged right away), not only in the feature branch. As of 2026-11-30 (evening):
 
+- **Open pull requests and what they are based on** (2026-12-16; update it with the bullets
+  below). A pull request on another one's branch is retargeted to `main` once that one is merged:
+
+  ```mermaid
+  flowchart RL
+    main(["main"])
+    p11["#11 M1 · 3DS install"] --> main
+    p49["#49 M1 · Link by QR code"] --> p11
+    p13["#13 M1a · resume tasks"] --> main
+    p22["#22 M1a+ · notifications"] --> main
+    p71["#71 M2 · library cards"] --> main
+    p83["#83 M2 · disc covers"] --> p71
+    p74["#74 M2 · RAR/7z helper"] --> main
+  ```
+
+- **Diagrams** (2026-12-16, documentation only): Mermaid diagrams, which GitHub draws, in the
+  roadmap (how the app is meant to work, the milestone map with each one's status, task states
+  and queues, naming of library items, database updates, M5c, M1b, M6a, M9, M10), the Link
+  protocol (a session, commands and fallback), the Git workflow and the README. The milestone
+  map's colours say what is done: update them when a milestone moves. Labels in English like
+  the rest of the docs; a diagram that only works with `<` or `>` in a label breaks, so leave
+  those out.
+
 - **CI runs again since 2026-11-30** (the Actions minutes were gone 2026-11-13 to 11-30). The
   macOS job often finds no runner: it ends "cancelled" with no step run ("The job was not
   acquired by Runner … capacity constraints"). That isn't a failure of the code: rerun it with
