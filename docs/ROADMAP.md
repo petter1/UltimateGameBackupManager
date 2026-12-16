@@ -76,6 +76,29 @@ would turn several of the items above into one run with a log instead of clickin
   references to games. A game can be in several collections, and a collection can contain games
   you don't have yet.
 
+```mermaid
+flowchart LR
+  subgraph computer["On the computer"]
+    src[("ROM sources<br/>folders, archives")]
+    db[("Game databases<br/>No-Intro, Redump, GameTDB …")]
+    lib["Library<br/>one entry per game:<br/>ROM or disc and its injects"]
+    coll["Missing games<br/>and collections"]
+  end
+  subgraph devices["Devices in My Consoles"]
+    con["Consoles: 3DS, Wii, Wii U<br/>over the Link protocol"]
+    drv["Drives and SD cards"]
+    more["Later: ES-DE, PS5"]
+  end
+  src -- scan --> lib
+  db -- "identify by checksum" --> lib
+  db -- "what exists" --> coll
+  lib -- "what you have" --> coll
+  lib -- "copy, install (tasks)" --> drv
+  lib -- "install (tasks)" --> con
+  con -- "what is installed" --> lib
+  drv -- "what is on it" --> lib
+```
+
 ## Milestones
 
 Each milestone ends in something usable. They are in the planned order; sizes are rough
@@ -85,6 +108,62 @@ M1b and M1d keep their names but come after M5b (decided 2026-11-09): M2b, M3, M
 all build on M2's databases and can be built and tested mostly without the Mac, while M1b formats
 real disks and needs the Mac for almost every step; its trigger (reformatting WiiGames) is done
 by hand already. Only M6a needs M1b and M1d, so they come right before it.
+
+How the milestones build on each other (as of 2026-12-16). A solid arrow means "builds on", a
+dotted one only "comes after"; green is done, yellow partly done or in open pull requests, grey
+dashed waits for hardware nobody here has. Update the colours when a milestone moves.
+
+```mermaid
+flowchart TD
+  M0["M0 · Loose ends"]:::done
+  M0b["M0b · Own face"]:::done
+  M1a["M1a · Task manager"]:::partly
+  M1ap["M1a+ · Notifications and log"]:::partly
+  M1["M1 · Install on the 3DS"]:::partly
+  M1c["M1c · Copy many games to a drive"]:::partly
+  M2["M2 · Game databases"]:::partly
+  M2b["M2b · Explain and repair bad dumps"]:::partly
+  M3["M3 · Injects by content"]
+  M4["M4 · One entry per game"]
+  M5["M5 · Missing games and collections"]
+  M5b["M5b · File management"]
+  M5c["M5c · ES-DE as a target"]
+  M1b["M1b · Prepare SD cards and drives"]
+  M1d["M1d · SD cards"]
+  M6a["M6a · Softmod wizard"]
+  M6["M6 · The rest of the 3DS"]
+  M7["M7 · Wii"]
+  M8["M8 · Wii U"]
+  M9["M9 · Server in Docker"]
+  M10["M10 · PS5"]:::waits
+
+  M0 -.-> M0b -.-> M1a
+  M1a --> M1ap
+  M1a --> M1
+  M1a --> M1c
+  M1c -.-> M2
+  M2 --> M2b
+  M2 --> M3
+  M3 --> M4
+  M2 --> M5
+  M4 --> M5b
+  M5b --> M5c
+  M5b -.-> M1b
+  M1b --> M1d
+  M1b --> M6a
+  M1d --> M6a
+  M6a --> M6
+  M6 -.-> M7 -.-> M8
+  M5b --> M9
+  M8 -.-> M9
+  M8 -. "Nintendo first" .-> M10
+
+  classDef done fill:#d3f9d8,stroke:#2b8a3e,color:#1b4332
+  classDef partly fill:#fff3bf,stroke:#e67700,color:#5c3c00
+  classDef waits fill:#f1f3f5,stroke:#868e96,stroke-dasharray:4 3,color:#495057
+```
+
+M9's core without iced isn't drawn as an arrow: it is prepared in every milestone before it.
 
 ### M0 · Loose ends (S) – done
 
@@ -158,6 +237,44 @@ It replaces TWBM's one slot per kind of action (`LongOperations`) and its separa
   power assertion like `caffeinate -i`; Windows: `SetThreadExecutionState`; Linux:
   `systemd-inhibit`/the portal's Inhibit), and lets go when the last such task ends. The screen may
   still turn off. Found while 116 Wii games were imported to the WiiGames drive.
+
+A task's states, as `src/tasks/manager.rs` has them:
+
+```mermaid
+stateDiagram-v2
+  [*] --> Waiting: added
+  Waiting --> Running: its resources are free
+  Running --> Paused: pause
+  Paused --> Running: resume
+  Running --> Done
+  Running --> Failed
+  Waiting --> Cancelled: cancel
+  Running --> Cancelled: cancel, removes what it wrote
+  Paused --> Cancelled: cancel
+  Failed --> Waiting: retry, at the end of the queue
+  Cancelled --> Waiting: retry
+  Done --> [*]
+  note right of Paused: keeps its resources, so nothing else writes to a half-written file
+```
+
+One queue per resource: tasks that share a resource wait for each other, the others run side by
+side (an example):
+
+```mermaid
+flowchart LR
+  subgraph drive["Drive WiiGames"]
+    direction TB
+    d1["Import A · running"] --> d2["Import B · waiting"] --> d3["Export C · waiting"]
+  end
+  subgraph console["Console petter1"]
+    direction TB
+    c1["Install CIA · running"]
+  end
+  subgraph network["Network"]
+    direction TB
+    n1["Download · running"]
+  end
+```
 
 ### M1a+ · Notifications and log (S–M)
 
@@ -250,6 +367,58 @@ online 3DS at once**, not one console per click.
     carry on at the next start.
   - **Descriptions** in the user's language from RetroGamesNexus or Wikipedia (`about.py`), also
     for games that are missing.
+
+How a library item gets its name, as built by the pull requests below (2026-12-16):
+
+```mermaid
+flowchart TD
+  item["Library item"] --> kind{"What is it?"}
+
+  kind -- "ROM, also a .zip, RAR<br/>or 7z with one ROM" --> cache{"Known in<br/>library-checksums.json?<br/>path, size, time"}
+  cache -- no --> read["Read once:<br/>SHA-1, CRC32, serial"] --> look
+  cache -- yes --> look{"No-Intro list of its platform:<br/>SHA-1, then CRC32, then serial"}
+  look -- found --> nointro["No-Intro name, good dump,<br/>link to libretro-database, box art"]
+  look -- "not found" --> file["The file's name"]
+
+  kind -- "Wii or GameCube disc" --> redump{"Redump name for the game code,<br/>and GameTDB doesn't name<br/>the game ID differently?"}
+  redump -- yes --> rname["Redump name"]
+  redump -- "no: hacks, custom discs" --> tdb{"GameTDB name?<br/>twbm_idmap"}
+  tdb -- yes --> tname["GameTDB name"]
+  tdb -- no --> disc["The disc header's name"]
+
+  kind -- "Wii U product code<br/>WUP-P-…" --> wiiu["GameTDB's wiiu.txt,<br/>(v400) and (DLC) kept"]
+  kind -- "vWii title<br/>WUP-N-…" --> rname
+
+  kind -- "bare title ID" --> folder{"A folder above<br/>names it?"}
+  folder -- yes --> fname["The folder's name"]
+  folder -- no --> meta["meta.xml in its own archive<br/>or a Loadiine archive nearby"]
+```
+
+How the lists stay current at run time (second, seventh and eighth pull request):
+
+```mermaid
+sequenceDiagram
+  participant App
+  participant Data as Data folder: databases/
+  participant Lr as libretro-database on GitHub
+  participant G as GameTDB
+  Note over App,Data: At start, per list: the newer of the shipped and the downloaded one
+  loop Once a day, and at the next start after a failed download
+    App->>Lr: DAT, with the ETag of the last download
+    alt unchanged
+      Lr-->>App: 304 Not Modified
+    else changed
+      Lr-->>App: 200 and the DAT
+      App->>App: compact to CRC32, SHA-1, serial, name
+      App->>Data: note each game's line, keep the list if its version is newer
+      App->>App: look the library's ROMs up again, say which lists got newer
+    end
+    App->>G: Wii U list, no ETag
+    G-->>App: wiiu.txt
+    App->>Data: keep it only if its titles differ and it is newer
+  end
+  Note over App,G: Without a network nothing is said, the shipped lists keep working
+```
 
 **First pull request** (2026-11-10, branch `claude/nifty-hamilton-g6dclr`): the No-Intro lists of
 Game Boy, Game Boy Color, Game Boy Advance, NES, SNES and Mega Drive from libretro-database,
@@ -516,6 +685,27 @@ deletes files runs as a task (M1a) and shows a preview first.
 the app lays out and keeps the ROM folders ES-DE expects, and keeps ES-DE's own data clean (the
 maintainer, 2026-11-30). Builds on identified games (M2) and the layouts of M5b.
 
+```mermaid
+flowchart LR
+  app["Ultimate Game Backup Manager<br/>M2 names, GameTDB, artwork"]
+  subgraph esde["ES-DE's folders"]
+    roms[("ROM folders<br/>gb, gba, nds, wii, gc …")]
+    gl[("gamelists/…/gamelist.xml")]
+    media[("downloaded_media/…")]
+  end
+  scraper["ES-DE's scraper<br/>ScreenScraper account"]
+  app -- "lays out: copies, moves, links" --> roms
+  app -- "writes what it knows by game ID,<br/>folderlink, nomultiscrape;<br/>removes stale entries" --> gl
+  app -- "covers; renames or removes<br/>stale media" --> media
+  scraper -- scrapes --> gl
+  scraper -- scrapes --> media
+  gl -. "shown in the library" .-> app
+  media -. "shown in the library" .-> app
+```
+
+The `<alternativeEmulator>` block and the fields ES-DE or the user wrote are never touched, and
+nothing is written while ES-DE runs.
+
 **Folder structure**
 - ES-DE is added in My Consoles with its data folder (`~/ES-DE`); the app reads
   `settings/es_settings.xml` (`ROMDirectory`) and `custom_systems/es_systems.xml` besides
@@ -577,6 +767,19 @@ maintainer, 2026-11-30). Builds on identified games (M2) and the layouts of M5b.
 A wizard in My Consoles ("Prepare an SD card or drive") that makes a card or disk ready for a
 console: check it, format it if needed – with the tools the operating system brings – and lay out
 what the console expects.
+
+```mermaid
+flowchart TD
+  s1["1 · Choose the target and the disk<br/>external and removable disks only"] --> s2{"2 · MBR, one FAT32 partition,<br/>the right cluster size?"}
+  s2 -- yes --> s4
+  s2 -- no --> why["Say exactly what is wrong"] --> s3{"3 · Back up the contents<br/>into a ROM source first?"}
+  s3 -- yes --> copy["Copy, showing how much"] --> confirm
+  s3 -- no --> confirm{"Type the disk's name<br/>to confirm erasing it"}
+  confirm -- "disk changed or<br/>name doesn't match" --> stop(["Stop"])
+  confirm -- confirmed --> format["Format with the system's own tools:<br/>command shown first, output logged"]
+  format --> s4["4 · Lay out the folders of the target,<br/>optional homebrew from official sources"]
+  s4 --> done(["Remembered in My Consoles;<br/>the backup copied back if one was made"])
+```
 
 **1. Choose the target and the disk**
 - Target: Wii SD card, Wii/GameCube USB drive (USB loaders, Nintendont), Wii U SD card, 3DS SD
@@ -676,6 +879,20 @@ A wizard in My Consoles that takes an unmodded console to custom firmware or the
 [3ds.hacks.guide](https://3ds.hacks.guide), [wii.hacks.guide](https://wii.hacks.guide) and
 [wiiu.hacks.guide](https://wiiu.hacks.guide). Order: 3DS first (with M6), then Wii (M7) and Wii U
 with vWii (M8).
+
+```mermaid
+flowchart TD
+  s1["1 · Which console exactly:<br/>model, system version, region"] --> s2{"2 · In the method table?<br/>model × version → guide page"}
+  s2 -- no --> start(["Send to the guide's start page,<br/>no guess"])
+  s2 -- yes --> step["The guide's steps,<br/>each linking its page"]
+  step --- pc["Computer's part, automated:<br/>SD card (M1b, M1d), downloads, checks"]
+  step --- cons["Console's part, shown:<br/>done by the user with the guide open"]
+  step --> s3{"3 · Backups first: as soon as the<br/>console can make them, copied?"}
+  s3 -- "not yet" --> hold["Doesn't go on"] -.-> s3
+  s3 -- yes --> s4(["4 · Homebrew and companion app;<br/>the console joins My Consoles"])
+```
+
+The state is read back from the SD card, so the wizard can be left and resumed at any step.
 
 **How it works**
 - The guides stay the reference: every step names and links its page in the guide; the wizard
@@ -799,6 +1016,24 @@ The app as a service on a NAS or home server, in the style of Sonarr/Radarr (the
 runs all the time, is used in the browser, watches the collection and does the backup rules on
 its own.
 
+```mermaid
+flowchart TB
+  subgraph core["Core crate, without iced"]
+    direction LR
+    lib["Library"] ~~~ dev["Devices,<br/>Link client"] ~~~ tasks["Tasks"] ~~~ dbs["Databases"] ~~~ files["File management,<br/>backup rules"]
+  end
+  desktop["Desktop app<br/>iced"] --> core
+  cli["Command line"] --> core
+  subgraph docker["Docker image"]
+    server["ugbm-server<br/>HTTP API: REST, WebSocket/SSE<br/>web UI, scheduler"]
+  end
+  server --> core
+  browser["Browser"] --> server
+  scripts["Scripts, other tools<br/>API key, OpenAPI"] --> server
+  volumes[("/config<br/>/data/roms, /data/backups")] --- docker
+  server -.-> hooks["Webhooks: Discord,<br/>ntfy, Gotify, e-mail"]
+```
+
 - **One core, two faces.** Library, devices, tasks, databases, file management and the Link
   client move into a core crate without iced; the desktop app and the server both use it. This
   split is prepared in every milestone before: new logic goes into the core, not into the UI.
@@ -852,6 +1087,23 @@ The PS5 as one more device (the maintainer, 2026-11-14), not a fork of ps5upload
   ps5upload's client (`engine/crates/ps5upload-ava1`, 17,800 lines) leans on its core crate in
   111 places, so it is the reference, not something to copy whole.
 
+```mermaid
+flowchart LR
+  subgraph pc["Computer: this app"]
+    client["ava1 crate as client<br/>on its own tokio runtime"]
+    codecs["ps5upload's generated codecs<br/>app_gen.rs from app.toml"]
+    elf["ps5upload's helper ELF<br/>from a pinned release"]
+  end
+  subgraph ps5["PS5, jailbroken"]
+    loader["ELF loader<br/>port 9021"]
+    helper["ps5upload's helper:<br/>AVA1 node on port 9120,<br/>files, games, packages, saves, power"]
+  end
+  codecs --- client
+  client -- "steps 1–3: pair with the code it shows,<br/>send jobs: lanes, journal, BLAKE3, Noise" --> helper
+  elf -- "step 4: stamped with<br/>this app's key" --> loader
+  loader -- starts --> helper
+```
+
 **Steps, each usable**
 1. **Find and pair** (M): the `ava1` crate in the core, on its own tokio runtime next to the
    app's smol; a PS5 that already runs ps5upload's helper (started by ps5upload or an
@@ -885,6 +1137,13 @@ The PS5 as one more device (the maintainer, 2026-11-14), not a fork of ps5upload
 - **Keeping up with ps5upload**: what is taken over is checked against ps5upload from time to
   time and its fixes are brought over (the commit it was taken at is noted in the file's header
   and in `third_party/README.md`).
+- **ps5upload as a source of ideas, watched** (the maintainer, 2026-12-13): ps5upload releases
+  almost daily, so it is looked through again for new features and ideas, not only for fixes
+  to the code taken over: every few weeks and at a handover when the last look is older than
+  that. What changed since the last comparison (`git log <last commit>..HEAD`, its changelog
+  and release notes) is read; what this app could use goes into the milestone it belongs to as
+  a "From ps5upload" item with the date, and anything that changes a decision goes to "Open
+  questions". Last comparison: 2026-11-14, ps5upload at 583cb971 (update this line each time).
 - `ava1` needs `ring`; whether the Windows XP build (`i686-win7`, "legacy") can have it, or the
   PS5 is left out there.
 - ps5upload releases almost daily: how often the pinned helper is moved.
