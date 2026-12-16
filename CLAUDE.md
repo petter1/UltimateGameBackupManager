@@ -21,9 +21,14 @@ what already exists, so no work is done twice:
   that would need to be undone that way, and use a new commit instead of amending a pushed one.
   A branch that has to go is deleted by the maintainer on GitHub. A Claude Desktop session on the
   Mac can't do it on its own either: its auto mode refused `git push --delete` (2026-11-09).
-- **`git push` to any branch but the session's own**: the git proxy refuses it ("Internal Server
-  Error", 2026-11-12). A second branch (e.g. for the `docs/` handover) is made with the GitHub
-  tools instead: `create_branch`, then `push_files` with the whole file.
+- **`git push` to any branch but the session's own**: the git proxy refused it on 2026-11-12
+  ("Internal Server Error"); on 2026-12-16 a push to another pull request's branch
+  (`claude/m2-unrar-helper`, with the maintainer's OK in the chat) went through. Push only with
+  that OK, and expect a refusal. The GitHub API's write paths for files and merges
+  (`contents`, `merges`) are refused by the proxy (2026-12-16), but a pull request's "Update
+  branch" works: `gh api -X PUT repos/petter1/UltimateGameBackupManager/pulls/<n>/update-branch`
+  merges its base into it on GitHub (used for the handover merges of `main` that day; for a
+  stacked pull request, update the lower one first).
 
 ## Before a session ends
 
@@ -42,7 +47,7 @@ every branch starts from the latest state:
 
 Handover between sessions; the session that changes the state updates this section. New sessions
 start from `main` and only see what is there, so the update goes to `main` in its own small
-`docs/` pull request (merged right away), not only in the feature branch. As of 2026-11-30 (evening):
+`docs/` pull request (merged right away), not only in the feature branch. As of 2026-12-16:
 
 - **Open pull requests and what they are based on** (2026-12-16; update it with the bullets
   below). A pull request on another one's branch is retargeted to `main` once that one is merged:
@@ -152,7 +157,8 @@ start from `main` and only see what is there, so the update goes to `main` in it
 - **Next on the Mac, in this order**: #13, #22, #11 and then #49 (3DS), #41 on WiiGames with
   real discs (optional), the long sleep test for #7, item 3 of "Waiting for the Mac". Each one
   that works is merged by Claude after a quick review, without asking (see "Merging" below).
-  Every open pull request's branch has `main` of 2026-11-30 merged in (#49 through #11's).
+  Every open pull request's branch has `main` of 2026-12-16 merged in (#49 through #11's, #83
+  through #71's), by "Update branch" on GitHub.
 - **M2b** (#26): "Hash mismatch" explains a missing update partition (#38), both discs hashed
   (#46); nod's H0–H3 validation fails on WBFS as it is (see the roadmap).
 - **Trying the app in its window on the Mac**: a debug build copied under a name with
@@ -190,10 +196,19 @@ start from `main` and only see what is there, so the update goes to `main` in it
   misnames `Title [ID]/game.iso` by file name; found and fixed by hand on the maintainer's Linux
   computer). The same day a session merged the Wii/GameCube discs of gamestation into
   `~/Games` there with scripts (not with the app); its log is `~/Games/ugbm-auftrag.md`.
+- **#74 on 2026-12-16**: its Windows job had failed since 2026-11-30 at least (`extern` block in
+  `crates/ugbm-unrar/src/main.rs` without the `unsafe` Rust 2024 wants; only compiled on
+  Windows), fixed; and ps5upload's message when Windows blocks the unsigned helper (Smart App
+  Control, its 12.6.23) taken over into `src/library/rar.rs`. The files taken over were checked
+  against ps5upload's 79a4740d: `unrar` and `ps5upload-unrar` unchanged, `sevenz-rust2` only got
+  an addition this app doesn't use (`third_party/README.md`).
+- **ps5upload looked through for ideas on 2026-12-16** (12.4.17 to 13.1.38, at 79a4740d): new
+  "From ps5upload (compared 2026-12-16)" items in the roadmap's testing part, M1a, M1, M1c, M2,
+  M2b, M5b, M1d and M9. Next look due in a few weeks.
 - **Next in the cloud** (no Mac needed): more artwork in M2 (see "Eleventh pull request" in the
-  roadmap), on top of #83 while #69, #71 and #83 are open. Due as well: a new look through
-  ps5upload for ideas (the last one was 2026-11-14, see "Working with the maintainer"). Anything
-  on the 3DS side (vcinject Link 14) waits for the maintainer's decision.
+  roadmap: title screens and logos; discs inside RAR/7z, whose game ID isn't read), on top of
+  #83 while #71 and #83 are open. Anything on the 3DS side (vcinject Link 14) waits for the
+  maintainer's decision.
 - **Branches**: GitHub deletes a pull request's branch when it is merged (seen 2026-11-13).
   Left besides `main`: the branches of the open pull requests (#11, #13, #22, #49, #69,
   #71, #74, #83). A session on
@@ -227,11 +242,10 @@ start from `main` and only see what is there, so the update goes to `main` in it
   since then and put what this app could use into the roadmap as "From ps5upload" items. The
   date and commit of the last comparison are in the roadmap ("ps5upload as a source of ideas,
   watched", M10); update them each time.
-- **Recommend a new session proactively** as soon as it makes sense, without being asked: when
-  the conversation has grown long, when the next piece of work doesn't need what this session
-  knows (a new milestone, an unrelated topic), or when a fresh start is cheaper than carrying the
-  context. Say so in one line, with what the new session should start with (branch, pull request,
-  roadmap item).
+- **A new session only for a new topic**: the sessions compact their context on their own, so a
+  long conversation is no reason for a new one (the maintainer, 2026-12-16). Recommend one in a
+  line, with what it should start with (branch, pull request, roadmap item), only when the next
+  piece of work doesn't need what this session knows (a new milestone, an unrelated topic).
 - **Say when something takes long, or run it in the background.** A command that may run for
   more than a minute (the first `cargo build`/`clippy`/`test` in a fresh container takes several
   minutes, a clone, a large download) runs in the background, or is announced in one line before
@@ -249,8 +263,9 @@ start from `main` and only see what is there, so the update goes to `main` in it
   M2b, M4, M5, M5b, M6 and M9. New in the plan since then: the first install of vcinject Link
   by QR code (M1).
 - What [ps5upload](https://github.com/phantomptr/ps5upload) does that this app could learn from
-  (compared 2026-11-14): in the roadmap, marked "From ps5upload" (M1a, M1a+, M1c, M2, M4, M9,
-  testing); whether to move to a fork of it is in "Open questions".
+  (compared 2026-11-14 and 2026-12-16): in the roadmap, marked "From ps5upload" (M1a, M1a+, M1,
+  M1c, M1d, M2, M2b, M4, M5b, M9, testing); whether to move to a fork of it is in "Open
+  questions".
 - Branches, commits, pull requests: [docs/GIT_WORKFLOW.md](docs/GIT_WORKFLOW.md). The repository
   is a fork of mq1/TinyWiiBackupManager: `gh` without `--repo petter1/UltimateGameBackupManager`
   may act on the upstream (a pull request landed there by mistake on 2026-11-13, closed). Checks before
