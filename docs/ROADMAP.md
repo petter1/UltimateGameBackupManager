@@ -50,15 +50,12 @@ each item is ticked off here (and gets its test log entry) when done.
    counts in place of the Mac), see the test log. #56 named 14 hacks after other games; fixed
    before merging. Found on the way, for later in M2: zips renamed to `.gba` are read as raw ROMs
    (9 files, #59), and `.7z` isn't read yet (read through 7-Zip since the fifth M2 pull request).
-9. **M2, link to the release's entry** (#66, merged only after this test): with the real
-   collection and a network, start the app once (the check for newer lists notes the lines), then
-   click "libretro-database" next to a good dump, e.g. a GBA game: the browser opens the DAT on
-   GitHub at that release's `game (` block. A NES ROM has no link. Test log entry; the macOS CI
-   runner was missing for this pull request (2026-11-13), so this test is its macOS run too.
-10. **M2, box art in the library** (#67 and the artwork pull request on top of it): after a scan
-   with a network the ROMs of the older consoles show their box art in place of the platform's
-   icon (look through GBA in the library, as cards and as a table); it looks right at 96
-   pixels. Test log entry.
+9. ~~**M2, link to the release's entry** (#66)~~: done 2026-11-30 on Linux with gamestation
+   (the maintainer asked for it there instead of the Mac), see the test log. CI passed on all
+   three systems, macOS after a rerun (the first found no runner).
+10. ~~**M2, box art in the library** (#67, #69 and #71)~~: done 2026-11-30 on Linux with
+   gamestation (the maintainer looked through GBA in the library, as cards and as a table), see
+   the test log.
 
 **From ps5upload** (compared 2026-11-14): its tests have four layers, cheapest first, and the
 real-hardware one is one command (`npm run smoke:hardware`): it sends files of several sizes to a
@@ -80,6 +77,29 @@ would turn several of the items above into one run with a log instead of clickin
   references to games. A game can be in several collections, and a collection can contain games
   you don't have yet.
 
+```mermaid
+flowchart LR
+  subgraph computer["On the computer"]
+    src[("ROM sources<br/>folders, archives")]
+    db[("Game databases<br/>No-Intro, Redump, GameTDB …")]
+    lib["Library<br/>one entry per game:<br/>ROM or disc and its injects"]
+    coll["Missing games<br/>and collections"]
+  end
+  subgraph devices["Devices in My Consoles"]
+    con["Consoles: 3DS, Wii, Wii U<br/>over the Link protocol"]
+    drv["Drives and SD cards"]
+    more["Later: ES-DE, PS5"]
+  end
+  src -- scan --> lib
+  db -- "identify by checksum" --> lib
+  db -- "what exists" --> coll
+  lib -- "what you have" --> coll
+  lib -- "copy, install (tasks)" --> drv
+  lib -- "install (tasks)" --> con
+  con -- "what is installed" --> lib
+  drv -- "what is on it" --> lib
+```
+
 ## Milestones
 
 Each milestone ends in something usable. They are in the planned order; sizes are rough
@@ -89,6 +109,62 @@ M1b and M1d keep their names but come after M5b (decided 2026-11-09): M2b, M3, M
 all build on M2's databases and can be built and tested mostly without the Mac, while M1b formats
 real disks and needs the Mac for almost every step; its trigger (reformatting WiiGames) is done
 by hand already. Only M6a needs M1b and M1d, so they come right before it.
+
+How the milestones build on each other (as of 2026-12-16). A solid arrow means "builds on", a
+dotted one only "comes after"; green is done, yellow partly done or in open pull requests, grey
+dashed waits for hardware nobody here has. Update the colours when a milestone moves.
+
+```mermaid
+flowchart TD
+  M0["M0 · Loose ends"]:::done
+  M0b["M0b · Own face"]:::done
+  M1a["M1a · Task manager"]:::partly
+  M1ap["M1a+ · Notifications and log"]:::partly
+  M1["M1 · Install on the 3DS"]:::partly
+  M1c["M1c · Copy many games to a drive"]:::partly
+  M2["M2 · Game databases"]:::partly
+  M2b["M2b · Explain and repair bad dumps"]:::partly
+  M3["M3 · Injects by content"]
+  M4["M4 · One entry per game"]
+  M5["M5 · Missing games and collections"]
+  M5b["M5b · File management"]
+  M5c["M5c · ES-DE as a target"]
+  M1b["M1b · Prepare SD cards and drives"]
+  M1d["M1d · SD cards"]
+  M6a["M6a · Softmod wizard"]
+  M6["M6 · The rest of the 3DS"]
+  M7["M7 · Wii"]
+  M8["M8 · Wii U"]
+  M9["M9 · Server in Docker"]
+  M10["M10 · PS5"]:::waits
+
+  M0 -.-> M0b -.-> M1a
+  M1a --> M1ap
+  M1a --> M1
+  M1a --> M1c
+  M1c -.-> M2
+  M2 --> M2b
+  M2 --> M3
+  M3 --> M4
+  M2 --> M5
+  M4 --> M5b
+  M5b --> M5c
+  M5b -.-> M1b
+  M1b --> M1d
+  M1b --> M6a
+  M1d --> M6a
+  M6a --> M6
+  M6 -.-> M7 -.-> M8
+  M5b --> M9
+  M8 -.-> M9
+  M8 -. "Nintendo first" .-> M10
+
+  classDef done fill:#d3f9d8,stroke:#2b8a3e,color:#1b4332
+  classDef partly fill:#fff3bf,stroke:#e67700,color:#5c3c00
+  classDef waits fill:#f1f3f5,stroke:#868e96,stroke-dasharray:4 3,color:#495057
+```
+
+M9's core without iced isn't drawn as an arrow: it is prepared in every milestone before it.
 
 ### M0 · Loose ends (S) – done
 
@@ -163,6 +239,44 @@ It replaces TWBM's one slot per kind of action (`LongOperations`) and its separa
   `systemd-inhibit`/the portal's Inhibit), and lets go when the last such task ends. The screen may
   still turn off. Found while 116 Wii games were imported to the WiiGames drive.
 
+A task's states, as `src/tasks/manager.rs` has them:
+
+```mermaid
+stateDiagram-v2
+  [*] --> Waiting: added
+  Waiting --> Running: its resources are free
+  Running --> Paused: pause
+  Paused --> Running: resume
+  Running --> Done
+  Running --> Failed
+  Waiting --> Cancelled: cancel
+  Running --> Cancelled: cancel, removes what it wrote
+  Paused --> Cancelled: cancel
+  Failed --> Waiting: retry, at the end of the queue
+  Cancelled --> Waiting: retry
+  Done --> [*]
+  note right of Paused: keeps its resources, so nothing else writes to a half-written file
+```
+
+One queue per resource: tasks that share a resource wait for each other, the others run side by
+side (an example):
+
+```mermaid
+flowchart LR
+  subgraph drive["Drive WiiGames"]
+    direction TB
+    d1["Import A · running"] --> d2["Import B · waiting"] --> d3["Export C · waiting"]
+  end
+  subgraph console["Console petter1"]
+    direction TB
+    c1["Install CIA · running"]
+  end
+  subgraph network["Network"]
+    direction TB
+    n1["Download · running"]
+  end
+```
+
 ### M1a+ · Notifications and log (S–M)
 
 TWBM's notifications are toasts in the window that pile up (one per error, e.g. hundreds of
@@ -218,6 +332,9 @@ online 3DS at once**, not one console per click.
   those only in the cloud, naming the files it can't read, and copying nothing when the files
   together are bigger than the drive's free space. Games already waiting in the task list are
   skipped (#36). Still open: a selection, a whole source folder.
+- Copying never takes macOS leftovers along (`._*` with the AppleDouble magic, `.DS_Store`,
+  `.Spotlight-V100`, `.fseventsd`, `.Trashes`, `.TemporaryItems`; see "macOS leftovers" in M5b),
+  neither to a drive nor into a library folder.
 - **From ps5upload** (compared 2026-11-14): a RAR, 7z or ZIP is unpacked on the way to the
   console or drive, nothing extracted to the computer's disk first; a job that won't fit is
   refused up front, counting what is already there (here: the drive's free space is checked, a
@@ -255,6 +372,58 @@ online 3DS at once**, not one console per click.
     carry on at the next start.
   - **Descriptions** in the user's language from RetroGamesNexus or Wikipedia (`about.py`), also
     for games that are missing.
+
+How a library item gets its name, as built by the pull requests below (2026-12-16):
+
+```mermaid
+flowchart TD
+  item["Library item"] --> kind{"What is it?"}
+
+  kind -- "ROM, also a .zip, RAR<br/>or 7z with one ROM" --> cache{"Known in<br/>library-checksums.json?<br/>path, size, time"}
+  cache -- no --> read["Read once:<br/>SHA-1, CRC32, serial"] --> look
+  cache -- yes --> look{"No-Intro list of its platform:<br/>SHA-1, then CRC32, then serial"}
+  look -- found --> nointro["No-Intro name, good dump,<br/>link to libretro-database, box art"]
+  look -- "not found" --> file["The file's name"]
+
+  kind -- "Wii or GameCube disc" --> redump{"Redump name for the game code,<br/>and GameTDB doesn't name<br/>the game ID differently?"}
+  redump -- yes --> rname["Redump name"]
+  redump -- "no: hacks, custom discs" --> tdb{"GameTDB name?<br/>twbm_idmap"}
+  tdb -- yes --> tname["GameTDB name"]
+  tdb -- no --> disc["The disc header's name"]
+
+  kind -- "Wii U product code<br/>WUP-P-…" --> wiiu["GameTDB's wiiu.txt,<br/>(v400) and (DLC) kept"]
+  kind -- "vWii title<br/>WUP-N-…" --> rname
+
+  kind -- "bare title ID" --> folder{"A folder above<br/>names it?"}
+  folder -- yes --> fname["The folder's name"]
+  folder -- no --> meta["meta.xml in its own archive<br/>or a Loadiine archive nearby"]
+```
+
+How the lists stay current at run time (second, seventh and eighth pull request):
+
+```mermaid
+sequenceDiagram
+  participant App
+  participant Data as Data folder: databases/
+  participant Lr as libretro-database on GitHub
+  participant G as GameTDB
+  Note over App,Data: At start, per list: the newer of the shipped and the downloaded one
+  loop Once a day, and at the next start after a failed download
+    App->>Lr: DAT, with the ETag of the last download
+    alt unchanged
+      Lr-->>App: 304 Not Modified
+    else changed
+      Lr-->>App: 200 and the DAT
+      App->>App: compact to CRC32, SHA-1, serial, name
+      App->>Data: note each game's line, keep the list if its version is newer
+      App->>App: look the library's ROMs up again, say which lists got newer
+    end
+    App->>G: Wii U list, no ETag
+    G-->>App: wiiu.txt
+    App->>Data: keep it only if its titles differ and it is newer
+  end
+  Note over App,G: Without a network nothing is said, the shipped lists keep working
+```
 
 **First pull request** (2026-11-10, branch `claude/nifty-hamilton-g6dclr`): the No-Intro lists of
 Game Boy, Game Boy Color, Game Boy Advance, NES, SNES and Mega Drive from libretro-database,
@@ -494,6 +663,16 @@ deletes files runs as a task (M1a) and shows a preview first.
 - **Clean up**: find duplicates (same checksum), empty folders, leftovers (`.part`, unpacked RAR
   caches, macOS `._` files), unidentified files; each as a list to review, nothing is deleted
   silently. Deleted files go to the system's trash where there is one.
+- **macOS leftovers on every system** (the maintainer, 2026-11-30): a drive or folder that was on
+  a Mac carries AppleDouble files (`._RUYP99.wbfs`, `._game.iso`, also `._<folder>`) and
+  `.DS_Store`, `.Spotlight-V100`, `.fseventsd`, `.Trashes`, `.TemporaryItems`. The scan already
+  skips names starting with a dot, but Dolphin and ES-DE list `._*.wbfs`/`._*.iso` as broken
+  games (93 of them in the Wii and GameCube folders on the maintainer's Linux computer, copied
+  from WiiGames). So the scan of a library or drive counts them and shows "N macOS leftovers",
+  and "Clean up" removes them on Linux and Windows too, not only through `dot_clean` on macOS
+  (the toolbox today). A `._` file is removed only when it starts with the AppleDouble magic
+  `00 05 16 07` (they are usually exactly 4096 bytes; size alone isn't enough), so a real game
+  file is never touched; the folders above only by their exact names.
 - **From vcinject** (compared 2026-11-10): *Zip* packs every unpacked ROM into its own .zip next
   to it (the original is deleted only after its zip was verified); *Names* renames identified ROMs
   to their release name; a ROM can be marked as *self-dumped*.
@@ -520,11 +699,91 @@ deletes files runs as a task (M1a) and shows a preview first.
 - Saves come from the consoles (3DS M6, Wii M7, Wii U M8) and from save folders on drives
   and SD cards; until then the tab shows the save files found in the sources.
 
+### M5c · ES-DE as a target (M) – after M5b
+
+[ES-DE](https://es-de.org) (EmulationStation Desktop Edition) is one more device, like a drive:
+the app lays out and keeps the ROM folders ES-DE expects, and keeps ES-DE's own data clean (the
+maintainer, 2026-11-30). Builds on identified games (M2) and the layouts of M5b.
+
+```mermaid
+flowchart LR
+  app["Ultimate Game Backup Manager<br/>M2 names, GameTDB, artwork"]
+  subgraph esde["ES-DE's folders"]
+    roms[("ROM folders<br/>gb, gba, nds, wii, gc …")]
+    gl[("gamelists/…/gamelist.xml")]
+    media[("downloaded_media/…")]
+  end
+  scraper["ES-DE's scraper<br/>ScreenScraper account"]
+  app -- "lays out: copies, moves, links" --> roms
+  app -- "writes what it knows by game ID,<br/>folderlink, nomultiscrape;<br/>removes stale entries" --> gl
+  app -- "covers; renames or removes<br/>stale media" --> media
+  scraper -- scrapes --> gl
+  scraper -- scrapes --> media
+  gl -. "shown in the library" .-> app
+  media -. "shown in the library" .-> app
+```
+
+The `<alternativeEmulator>` block and the fields ES-DE or the user wrote are never touched, and
+nothing is written while ES-DE runs.
+
+**Folder structure**
+- ES-DE is added in My Consoles with its data folder (`~/ES-DE`); the app reads
+  `settings/es_settings.xml` (`ROMDirectory`) and `custom_systems/es_systems.xml` besides
+  ES-DE's own `es_systems.xml`, for the systems' folder names (`gb`, `gbc`, `gba`, `nds`, `n64`,
+  `nes`, `snes`, `wii`, `gc`, `switch` …) and the file extensions each one accepts.
+- It creates the system folders that are missing and puts games into the right one, copied,
+  moved or linked (as a task with a preview, M1a/M5b). A system folder that is a symlink to a
+  library folder stays one (the maintainer's setup: `ROMDirectory` `~/Games/Retro` with
+  `wii` → `~/Games/Wii`, `gc` → `~/Games/GameCube`, `switch` → a Switch folder elsewhere).
+- It names what ES-DE would show wrongly: files whose extension the system doesn't accept, Wii
+  discs split into `.wbfs` + `.wbf1` (ES-DE must list only the `.wbfs`), macOS leftovers (M5b),
+  and games that ES-DE shows by folder and game ID until they are scraped (`Title [ID]/ID.wbfs`)
+  – those get their name from M2 written into the gamelist.
+
+**Clean up ES-DE's data**
+- The gamelists (`gamelists/<system>/gamelist.xml`): entries for files that are gone are removed,
+  paths that moved are corrected (found by checksum or game ID), duplicates merged. The
+  `<alternativeEmulator>` block at the top (the emulator chosen per system) and every field ES-DE
+  or the user wrote stay as they are.
+- The media (`downloaded_media/<system>/<type>/`): files that belong to no game any more are
+  listed and removed, files named after an old path are renamed to the new one.
+- Like every clean-up in M5b: a list to review first, a log, nothing deleted silently; ES-DE is
+  not running while its files are written (the app asks to close it).
+
+**Scraping together, not twice** (the maintainer, 2026-11-30)
+- The scraper stays in ES-DE (its ScreenScraper account and all); the app doesn't build one.
+- App → ES-DE: what the app already knows by game ID (GameTDB for Wii and GameCube, M2's
+  databases and artwork for the rest) is written in ES-DE's format, so ES-DE needn't scrape those
+  games: `gamelists/<system>/gamelist.xml` with `name`, `desc`, `releasedate`
+  (`YYYYMMDDT000000`), `developer`, `publisher`, `genre`, `players`, `rating` (0.0–1.0), and
+  media in `downloaded_media/<system>/<covers|3dboxes|screenshots|titlescreens|marquees|…>/`
+  named after the ROM file without its extension. A game in its own folder (`Title [ID]/ID.wbfs`)
+  is a `<folder>` entry in ES-DE's gamelist (path `./wbfs/Title [ID]`), its media named after the
+  folder (`Title [ID].png`); seen in the maintainer's gamelists. Fields and media ES-DE already
+  has are kept, replacing them only after asking; the `<alternativeEmulator>` block is never
+  touched.
+- ES-DE → app: what ES-DE has scraped (gamelist and media) is shown in the library (M2's covers,
+  M4's game view) instead of being downloaded again.
+- Written only while ES-DE is closed, as above.
+
 ### M1b · Prepare SD cards and drives (M) – after M5b, before M6a
 
 A wizard in My Consoles ("Prepare an SD card or drive") that makes a card or disk ready for a
 console: check it, format it if needed – with the tools the operating system brings – and lay out
 what the console expects.
+
+```mermaid
+flowchart TD
+  s1["1 · Choose the target and the disk<br/>external and removable disks only"] --> s2{"2 · MBR, one FAT32 partition,<br/>the right cluster size?"}
+  s2 -- yes --> s4
+  s2 -- no --> why["Say exactly what is wrong"] --> s3{"3 · Back up the contents<br/>into a ROM source first?"}
+  s3 -- yes --> copy["Copy, showing how much"] --> confirm
+  s3 -- no --> confirm{"Type the disk's name<br/>to confirm erasing it"}
+  confirm -- "disk changed or<br/>name doesn't match" --> stop(["Stop"])
+  confirm -- confirmed --> format["Format with the system's own tools:<br/>command shown first, output logged"]
+  format --> s4["4 · Lay out the folders of the target,<br/>optional homebrew from official sources"]
+  s4 --> done(["Remembered in My Consoles;<br/>the backup copied back if one was made"])
+```
 
 **1. Choose the target and the disk**
 - Target: Wii SD card, Wii/GameCube USB drive (USB loaders, Nintendont), Wii U SD card, 3DS SD
@@ -624,6 +883,20 @@ A wizard in My Consoles that takes an unmodded console to custom firmware or the
 [3ds.hacks.guide](https://3ds.hacks.guide), [wii.hacks.guide](https://wii.hacks.guide) and
 [wiiu.hacks.guide](https://wiiu.hacks.guide). Order: 3DS first (with M6), then Wii (M7) and Wii U
 with vWii (M8).
+
+```mermaid
+flowchart TD
+  s1["1 · Which console exactly:<br/>model, system version, region"] --> s2{"2 · In the method table?<br/>model × version → guide page"}
+  s2 -- no --> start(["Send to the guide's start page,<br/>no guess"])
+  s2 -- yes --> step["The guide's steps,<br/>each linking its page"]
+  step --- pc["Computer's part, automated:<br/>SD card (M1b, M1d), downloads, checks"]
+  step --- cons["Console's part, shown:<br/>done by the user with the guide open"]
+  step --> s3{"3 · Backups first: as soon as the<br/>console can make them, copied?"}
+  s3 -- "not yet" --> hold["Doesn't go on"] -.-> s3
+  s3 -- yes --> s4(["4 · Homebrew and companion app;<br/>the console joins My Consoles"])
+```
+
+The state is read back from the SD card, so the wizard can be left and resumed at any step.
 
 **How it works**
 - The guides stay the reference: every step names and links its page in the guide; the wizard
@@ -747,6 +1020,24 @@ The app as a service on a NAS or home server, in the style of Sonarr/Radarr (the
 runs all the time, is used in the browser, watches the collection and does the backup rules on
 its own.
 
+```mermaid
+flowchart TB
+  subgraph core["Core crate, without iced"]
+    direction LR
+    lib["Library"] ~~~ dev["Devices,<br/>Link client"] ~~~ tasks["Tasks"] ~~~ dbs["Databases"] ~~~ files["File management,<br/>backup rules"]
+  end
+  desktop["Desktop app<br/>iced"] --> core
+  cli["Command line"] --> core
+  subgraph docker["Docker image"]
+    server["ugbm-server<br/>HTTP API: REST, WebSocket/SSE<br/>web UI, scheduler"]
+  end
+  server --> core
+  browser["Browser"] --> server
+  scripts["Scripts, other tools<br/>API key, OpenAPI"] --> server
+  volumes[("/config<br/>/data/roms, /data/backups")] --- docker
+  server -.-> hooks["Webhooks: Discord,<br/>ntfy, Gotify, e-mail"]
+```
+
 - **One core, two faces.** Library, devices, tasks, databases, file management and the Link
   client move into a core crate without iced; the desktop app and the server both use it. This
   split is prepared in every milestone before: new logic goes into the core, not into the UI.
@@ -800,6 +1091,23 @@ The PS5 as one more device (the maintainer, 2026-11-14), not a fork of ps5upload
   ps5upload's client (`engine/crates/ps5upload-ava1`, 17,800 lines) leans on its core crate in
   111 places, so it is the reference, not something to copy whole.
 
+```mermaid
+flowchart LR
+  subgraph pc["Computer: this app"]
+    client["ava1 crate as client<br/>on its own tokio runtime"]
+    codecs["ps5upload's generated codecs<br/>app_gen.rs from app.toml"]
+    elf["ps5upload's helper ELF<br/>from a pinned release"]
+  end
+  subgraph ps5["PS5, jailbroken"]
+    loader["ELF loader<br/>port 9021"]
+    helper["ps5upload's helper:<br/>AVA1 node on port 9120,<br/>files, games, packages, saves, power"]
+  end
+  codecs --- client
+  client -- "steps 1–3: pair with the code it shows,<br/>send jobs: lanes, journal, BLAKE3, Noise" --> helper
+  elf -- "step 4: stamped with<br/>this app's key" --> loader
+  loader -- starts --> helper
+```
+
 **Steps, each usable**
 1. **Find and pair** (M): the `ava1` crate in the core, on its own tokio runtime next to the
    app's smol; a PS5 that already runs ps5upload's helper (started by ps5upload or an
@@ -833,6 +1141,13 @@ The PS5 as one more device (the maintainer, 2026-11-14), not a fork of ps5upload
 - **Keeping up with ps5upload**: what is taken over is checked against ps5upload from time to
   time and its fixes are brought over (the commit it was taken at is noted in the file's header
   and in `third_party/README.md`).
+- **ps5upload as a source of ideas, watched** (the maintainer, 2026-12-13): ps5upload releases
+  almost daily, so it is looked through again for new features and ideas, not only for fixes
+  to the code taken over: every few weeks and at a handover when the last look is older than
+  that. What changed since the last comparison (`git log <last commit>..HEAD`, its changelog
+  and release notes) is read; what this app could use goes into the milestone it belongs to as
+  a "From ps5upload" item with the date, and anything that changes a decision goes to "Open
+  questions". Last comparison: 2026-11-14, ps5upload at 583cb971 (update this line each time).
 - `ava1` needs `ring`; whether the Windows XP build (`i686-win7`, "legacy") can have it, or the
   PS5 is left out there.
 - ps5upload releases almost daily: how often the pinned helper is moved.

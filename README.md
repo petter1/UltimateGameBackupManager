@@ -67,6 +67,34 @@ the console's Virtual Console emulator: a GBA game on the 3DS HOME Menu, an N64 
 - **Nothing is shipped**: no console keys, no ROMs, no firmware. Keys a console needs (e.g. the
   Wii U common key) are entered by you, once, and stay on your computer.
 
+## :compass: How it fits together
+
+The library shows what you have, the devices in *My Consoles* show what is on them; every long
+action between them runs as a task with a progress bar. Dotted lines are planned.
+
+```mermaid
+flowchart LR
+  subgraph computer["Your computer"]
+    src[("ROM sources<br/>folders, RAR, 7z, zip")]
+    db[("Game databases<br/>No-Intro, Redump, GameTDB")]
+    lib["Library"]
+  end
+  subgraph consoles["My Consoles"]
+    drive["Wii and GameCube drives<br/>USB loaders, Nintendont"]
+    n3ds["3DS running vcinject Link"]
+    wii["Wii with the<br/>Homebrew Channel"]
+    later["Wii U, SD cards, ES-DE"]
+  end
+  osc["Open Shop Channel"]
+  src -- scan --> lib
+  db -- "names by checksum<br/>or game ID" --> lib
+  lib -- "copy to drive" --> drive
+  n3ds -- "titles and icons<br/>over Wi-Fi" --> lib
+  lib -. "install over Wi-Fi" .-> n3ds
+  osc -- "homebrew, Wiiload" --> wii
+  lib -.-> later
+```
+
 ## :world_map: Roadmap
 
 Every console becomes a module with the same building blocks: games, homebrew, an injector and a
