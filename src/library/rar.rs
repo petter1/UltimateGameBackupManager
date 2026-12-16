@@ -7,7 +7,8 @@
 //! Taken over from ps5upload's `engine/crates/ps5upload-core/src/rar_helper.rs`
 //! (https://github.com/phantomptr/ps5upload at 583cb971, GPL-3.0-or-later), with thanks to
 //! phantomptr; changed in the program's name and messages, and [`entries`] and [`read`] added
-//! for the library.
+//! for the library. Brought up to ps5upload's 79a4740d (2026-12-14): the message when Windows
+//! refuses to run the helper ([`BLOCKED`], from its 12.6.23).
 //!
 //! UnRAR's license is GPL-incompatible, and the app carries TinyWiiBackupManager's GPL code with
 //! no exception for it, so UnRAR is not linked here: it lives in the separate program
@@ -145,6 +146,18 @@ impl std::fmt::Display for RarError {
 
 impl std::error::Error for RarError {}
 
+/// Windows refused to run the helper: Smart App Control or an app-control policy (4551), a group
+/// policy (1260), or antivirus (225).
+pub const BLOCKED: &str = "RAR support is blocked: Windows (Smart App Control, an app-control \
+policy or antivirus) stopped ugbm-unrar from running because this build is not code-signed. \
+Allow the app's folder, or unpack the archive first";
+
+/// Whether a spawn failure's OS code is Windows refusing to run the program. Only on Windows:
+/// the numbers mean nothing elsewhere.
+fn blocked_by_windows(code: Option<i32>, windows: bool) -> bool {
+    windows && matches!(code, Some(4551 | 1260 | 225))
+}
+
 fn helper_err(message: impl Into<String>) -> RarError {
     RarError {
         code: Code::Helper,
@@ -272,6 +285,8 @@ impl Process {
         let mut child = cmd.spawn().map_err(|e| {
             if e.kind() == std::io::ErrorKind::NotFound {
                 helper_err(MISSING)
+            } else if blocked_by_windows(e.raw_os_error(), cfg!(windows)) {
+                helper_err(format!("{BLOCKED} ({e})"))
             } else {
                 helper_err(format!(
                     "RAR support could not start ugbm-unrar ({}): {e}",
@@ -606,6 +621,16 @@ mod tests {
         assert!(listed.iter().any(|e| e.path == ".gitignore" && !e.is_dir));
         // its data is encrypted: no password, no data
         assert!(read(&testdata.join("crypted.rar"), &[".gitignore"], 1024).is_err());
+    }
+
+    #[test]
+    fn windows_refusing_the_helper_is_recognised_only_on_windows() {
+        assert!(blocked_by_windows(Some(4551), true));
+        assert!(blocked_by_windows(Some(1260), true));
+        assert!(blocked_by_windows(Some(225), true));
+        assert!(!blocked_by_windows(Some(5), true));
+        assert!(!blocked_by_windows(None, true));
+        assert!(!blocked_by_windows(Some(4551), false));
     }
 
     #[test]

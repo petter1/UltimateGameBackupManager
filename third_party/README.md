@@ -13,3 +13,8 @@ named there are ps5upload's). Here the top `Cargo.toml` redirects to them with
 
 To update: `git -C ~/Repositories/ps5upload pull`, then copy the folders again and note the new
 commit here.
+
+Last checked against ps5upload's 79a4740d (2026-12-16): `unrar` and `ps5upload-unrar` are
+unchanged; `sevenz-rust2` only got an addition (`Archive::block_pack_range`, for unpacking a 7z
+from its last block backwards while freeing space), which this app doesn't use, so the folder
+stays at 583cb971.

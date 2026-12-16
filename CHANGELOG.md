@@ -72,6 +72,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   [ps5upload](https://github.com/phantomptr/ps5upload). 7-Zip is still asked when one of them
   can't read an archive. On Windows the `.zip` download has the RAR program; the `.exe` alone
   still needs 7-Zip for RAR.
+  When Windows refuses to start the RAR program (Smart App Control, an app-control policy or
+  antivirus, as the build isn't code-signed), the message says so, as ps5upload's does.
 - 🏷️ Wii U titles named by their product code ("WUP-P-AF6P") get the game's name from GameTDB
   ("Fast & Furious: Showdown"), keeping what follows the code ("Minecraft: Wii U Edition
   (v400)", "… (DLC)"), so a game, its update and its DLC stay apart. vWii titles and forwarders
