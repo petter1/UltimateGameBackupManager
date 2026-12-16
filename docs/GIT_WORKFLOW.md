@@ -11,6 +11,18 @@ used, and its history reads like a list of what changed and why, one line per ch
    linear, no merge commits.
 4. **Releases** are tags `vX.Y.Z` on `main`; the tag builds and publishes them.
 
+```mermaid
+flowchart LR
+  main0(["main"]) --> branch["Branch from main<br/>feat/, fix/, docs/,<br/>chore/, claude/ …"]
+  branch --> commits["Conventional<br/>Commits"] --> pr["Pull request<br/>from the template"]
+  pr --> ci{"CI green?<br/>Format, Clippy, tests<br/>Linux, macOS, Windows"}
+  ci -- no --> commits
+  ci -- yes --> review{"Reviewed; tried on<br/>real hardware where<br/>the roadmap says so"}
+  review -- findings --> commits
+  review -- yes --> squash["Squash merge:<br/>one commit on main"]
+  squash --> main1(["main"]) -. "release PR, then" .-> tag["Tag vX.Y.Z:<br/>the release workflow<br/>builds and publishes"]
+```
+
 ## Branches
 
 | Branch | For | Example |
@@ -33,6 +45,25 @@ used, and its history reads like a list of what changed and why, one line per ch
   Cloud sessions can't force-push, so they merge `origin/main` into the branch instead.
 - Before a Claude session ends, every open branch gets the new `main` (see
   [CLAUDE.md](../CLAUDE.md#before-a-session-ends)), so its `CLAUDE.md` is current too.
+
+A branch's life in a cloud session: `main` is merged in (no rebase, no force-push), and the
+squash merge puts the whole branch on `main` as one commit:
+
+```mermaid
+gitGraph
+  commit id: "docs(claude): handover"
+  branch feat/m2-artwork
+  checkout feat/m2-artwork
+  commit id: "feat: box art"
+  commit id: "fix: review findings"
+  checkout main
+  commit id: "docs(roadmap): …"
+  checkout feat/m2-artwork
+  merge main id: "merge origin/main"
+  commit id: "docs(testlog): tried"
+  checkout main
+  commit id: "feat(library): box art (#69)" type: HIGHLIGHT
+```
 
 ## Commits
 

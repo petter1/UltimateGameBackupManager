@@ -44,6 +44,29 @@ Handover between sessions; the session that changes the state updates this secti
 start from `main` and only see what is there, so the update goes to `main` in its own small
 `docs/` pull request (merged right away), not only in the feature branch. As of 2026-11-30 (evening):
 
+- **Open pull requests and what they are based on** (2026-12-16; update it with the bullets
+  below). A pull request on another one's branch is retargeted to `main` once that one is merged:
+
+  ```mermaid
+  flowchart RL
+    main(["main"])
+    p11["#11 M1 · 3DS install"] --> main
+    p49["#49 M1 · Link by QR code"] --> p11
+    p13["#13 M1a · resume tasks"] --> main
+    p22["#22 M1a+ · notifications"] --> main
+    p71["#71 M2 · library cards"] --> main
+    p83["#83 M2 · disc covers"] --> p71
+    p74["#74 M2 · RAR/7z helper"] --> main
+  ```
+
+- **Diagrams** (2026-12-16, documentation only): Mermaid diagrams, which GitHub draws, in the
+  roadmap (how the app is meant to work, the milestone map with each one's status, task states
+  and queues, naming of library items, database updates, M5c, M1b, M6a, M9, M10), the Link
+  protocol (a session, commands and fallback), the Git workflow and the README. The milestone
+  map's colours say what is done: update them when a milestone moves. Labels in English like
+  the rest of the docs; a diagram that only works with `<` or `>` in a label breaks, so leave
+  those out.
+
 - **CI runs again since 2026-11-30** (the Actions minutes were gone 2026-11-13 to 11-30). The
   macOS job often finds no runner: it ends "cancelled" with no step run ("The job was not
   acquired by Runner … capacity constraints"). That isn't a failure of the code: rerun it with
@@ -168,8 +191,9 @@ start from `main` and only see what is there, so the update goes to `main` in it
   computer). The same day a session merged the Wii/GameCube discs of gamestation into
   `~/Games` there with scripts (not with the app); its log is `~/Games/ugbm-auftrag.md`.
 - **Next in the cloud** (no Mac needed): more artwork in M2 (see "Eleventh pull request" in the
-  roadmap), on top of #83 while #69, #71 and #83 are open. Anything on the 3DS side (vcinject Link 14) waits for the
-  maintainer's decision.
+  roadmap), on top of #83 while #69, #71 and #83 are open. Due as well: a new look through
+  ps5upload for ideas (the last one was 2026-11-14, see "Working with the maintainer"). Anything
+  on the 3DS side (vcinject Link 14) waits for the maintainer's decision.
 - **Branches**: GitHub deletes a pull request's branch when it is merged (seen 2026-11-13).
   Left besides `main`: the branches of the open pull requests (#11, #13, #22, #49, #69,
   #71, #74, #83). A session on
@@ -198,6 +222,11 @@ start from `main` and only see what is there, so the update goes to `main` in it
   files taken over>` (`engine/crates/ps5upload-unrar`, `engine/crates/ps5upload-core/src/
   rar_helper.rs`, `third_party/unrar`, `third_party/sevenz-rust2`, `LICENSES/UnRAR-*`), bring
   fixes over with credits and note the new commit in the headers and `third_party/README.md`.
+- **ps5upload is watched for new ideas too** (the maintainer, 2026-12-13): every few weeks, and
+  at a handover when the last comparison is older than that, look through what ps5upload added
+  since then and put what this app could use into the roadmap as "From ps5upload" items. The
+  date and commit of the last comparison are in the roadmap ("ps5upload as a source of ideas,
+  watched", M10); update them each time.
 - **Recommend a new session proactively** as soon as it makes sense, without being asked: when
   the conversation has grown long, when the next piece of work doesn't need what this session
   knows (a new milestone, an unrelated topic), or when a fresh start is cheaper than carrying the
