@@ -47,9 +47,9 @@ every branch starts from the latest state:
 
 Handover between sessions; the session that changes the state updates this section. New sessions
 start from `main` and only see what is there, so the update goes to `main` in its own small
-`docs/` pull request (merged right away), not only in the feature branch. As of 2026-12-16:
+`docs/` pull request (merged right away), not only in the feature branch. As of 2026-12-17:
 
-- **Open pull requests and what they are based on** (2026-12-16; update it with the bullets
+- **Open pull requests and what they are based on** (2026-12-17; update it with the bullets
   below). A pull request on another one's branch is retargeted to `main` once that one is merged:
 
   ```mermaid
@@ -59,8 +59,7 @@ start from `main` and only see what is there, so the update goes to `main` in it
     p49["#49 M1 · Link by QR code"] --> p11
     p13["#13 M1a · resume tasks"] --> main
     p22["#22 M1a+ · notifications"] --> main
-    p71["#71 M2 · library cards"] --> main
-    p83["#83 M2 · disc covers"] --> p71
+    p83["#83 M2 · disc covers"] --> main
     p88["#88 M2 · title screens, logos"] --> p83
     p74["#74 M2 · RAR/7z helper"] --> main
   ```
@@ -73,6 +72,9 @@ start from `main` and only see what is there, so the update goes to `main` in it
   the rest of the docs; a diagram that only works with `<` or `>` in a label breaks, so leave
   those out.
 
+- **This repository is public**: its Actions runs cost no minutes, macOS included (the 10× for
+  macOS counts only in the maintainer's private repositories, which use up the account's
+  minutes). Keep macOS in CI and in the release build (the maintainer, 2026-12-17).
 - **CI runs again since 2026-11-30** (the Actions minutes were gone 2026-11-13 to 11-30). The
   macOS job often finds no runner: it ends "cancelled" with no step run ("The job was not
   acquired by Runner … capacity constraints"). That isn't a failure of the code: rerun it with
@@ -116,8 +118,8 @@ start from `main` and only see what is there, so the update goes to `main` in it
   list of games – one component for both, `src/ui/components/game_list.rs`, cards or a table by
   the drive's `view_as`; an info window, `src/ui/modals/library_info.rs`; sizes with one
   decimal, `src/util/size.rs`; the flat box art turned into a box seen at an angle,
-  `src/library/box3d.rs`). **On top of #71: the draft #83** (`claude/m2-library-disc-covers`,
-  retarget to `main` after #71): Wii and GameCube discs in the library show the drive's GameTDB
+  `src/library/box3d.rs`). **#71 merged 2026-12-17; the draft #83** (`claude/m2-library-disc-covers`,
+  on `main` since then): Wii and GameCube discs in the library show the drive's GameTDB
   covers through the drive's own code and file (`covers.rs`: `cover_path`, `cover_urls`;
   `covers/<game ID>.png`), a library item's picture is an `Art` (release or disc); and an outage
   of libretro's thumbnail server (every folder 404 on 2026-11-30) no longer notes all box art as
@@ -156,10 +158,13 @@ start from `main` and only see what is there, so the update goes to `main` in it
   over 4 GiB), answering `ugbm?`, `commands` in info. Needs devkitPro (not in cloud containers)
   and the decision where Link is developed from now on ("Open questions" in the roadmap).
 - **Next on the Mac, in this order**: #13, #22, #11 and then #49 (3DS), #41 on WiiGames with
-  real discs (optional), the long sleep test for #7, item 3 of "Waiting for the Mac". Each one
+  real discs (optional), the long sleep test for #7, item 3 of "Waiting for the Mac", and #74's
+  macOS release package (item 11 on its branch). On the Linux computer: #83 (filter Wii and
+  GameCube in the library), then #88 (GBA, "Info"). Each one
   that works is merged by Claude after a quick review, without asking (see "Merging" below).
-  Every open pull request's branch has `main` of 2026-12-16 merged in (#49 through #11's, #83
-  through #71's), by "Update branch" on GitHub.
+  Every open pull request's branch has `main` of 2026-12-17 merged in (#49 through #11's, #88
+  through #83's), by "Update branch" on GitHub; #83 got it with `git merge -s ours`, as `main`
+  after #71's squash had the same tree as #71's last commit, which #83 held.
 - **M2b** (#26): "Hash mismatch" explains a missing update partition (#38), both discs hashed
   (#46); nod's H0–H3 validation fails on WBFS as it is (see the roadmap).
 - **Trying the app in its window on the Mac**: a debug build copied under a name with
@@ -206,6 +211,16 @@ start from `main` and only see what is there, so the update goes to `main` in it
   ROM's name (`game.gba`) was read only through 7-Zip (`read_rom` knew zips by extension; the
   same on `main` since #59), so `a_zipped_rom_is_read_like_an_unpacked_one` fails without 7-Zip
   on every branch but #74 (CI's runners have 7-Zip; in a cloud container `apt-get install 7zip`).
+- **#74's release build, 2026-12-17**: the packaging (helper next to the app, `LICENSES` beside
+  it) had never run; the Release workflow started by hand on the branch (`gh api -X POST
+  repos/petter1/UltimateGameBackupManager/actions/workflows/release.yml/dispatches -f
+  ref=<branch>`; builds everything, publishes nothing without a tag) found four problems, fixed
+  in `.cargo/dist.toml`, the Justfile and the release notes: libstdc++ instead of libc++ on Linux,
+  `/EHsc` and `-maes -mssse3` for clang-cl, no helper for 32-bit Windows (unrar_sys declares
+  UnRAR's `__stdcall` functions `extern "C"`) nor i686 Linux (no 32-bit `libstdc++_nonshared` in
+  the image); those read RAR through 7-Zip. Linux and Windows build; the universal macOS bundle
+  never got a runner (item 11 in "Waiting for the Mac" on the branch). The cloud can't download
+  the artifacts (blob storage isn't allowed), so the packages were checked in the logs only.
 - **ps5upload looked through for ideas on 2026-12-16** (12.4.17 to 13.1.38, at 79a4740d): new
   "From ps5upload (compared 2026-12-16)" items in the roadmap's testing part, M1a, M1, M1c, M2,
   M2b, M5b, M1d and M9. Next look due in a few weeks.
@@ -215,10 +230,10 @@ start from `main` and only see what is there, so the update goes to `main` in it
   can't reach libretro's thumbnails): the maintainer looks at it on the Linux computer (GBA,
   "Info"), then a test log entry.
 - **Next in the cloud** (no Mac needed): in M2, discs inside RAR/7z, whose game ID isn't read
-  (see "Twelfth pull request" in the roadmap), on top of #88 while #71, #83 and #88 are open. Anything on the 3DS side (vcinject Link 14) waits for the
+  (see "Twelfth pull request" in the roadmap), on top of #88 while #83 and #88 are open. Anything on the 3DS side (vcinject Link 14) waits for the
   maintainer's decision.
 - **Branches**: GitHub deletes a pull request's branch when it is merged (seen 2026-11-13).
-  Left besides `main`: the branches of the open pull requests (#11, #13, #22, #49, #71, #74,
+  Left besides `main`: the branches of the open pull requests (#11, #13, #22, #49, #74,
   #83, #88). A session on
   the maintainer's Linux computer can delete a remote branch (`git push origin --delete`) when
   the maintainer asks for it. The local `feature/task-manager` on the Mac
