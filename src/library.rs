@@ -12,6 +12,7 @@ use smol::{Timer, future::FutureExt};
 pub mod artwork;
 
 mod archives;
+mod box3d;
 mod rar;
 mod sevenz;
 mod sevenzip;
