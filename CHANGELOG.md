@@ -94,6 +94,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 🎬 The "Info" window of a ROM the game databases know shows its title screen and logo from
   libretro's thumbnail server too, the title screen in sharp pixels as the console drew it.
   They are downloaded when the window opens for the first time and kept in the data folder.
+- 💿 A Wii or GameCube disc in a zip, RAR or 7z (also a release split into RAR parts) is known by
+  its game ID in the library: its name from GameTDB, the Redump release and the cover, as for an
+  unpacked disc. Only the start of the disc is unpacked, once, for its header (RAR and 7z need
+  7-Zip); an archive of several games stays an archive.
 
 ## [v6.1.9] - 2026-10-21
 

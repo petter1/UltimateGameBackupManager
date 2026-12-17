@@ -170,6 +170,28 @@ pub fn read(archive: &Path, members: &[&str], max_len: u64) -> Option<Vec<u8>> {
     child.wait().ok()?.success().then_some(data)
 }
 
+/// The first `len` bytes of the file `member` in the archive (all of it when shorter): 7-Zip is
+/// stopped once they are read, so a disc's header doesn't cost unpacking the whole disc. None
+/// when 7-Zip fails before giving them.
+pub fn read_start(archive: &Path, member: &str, len: u64) -> Option<Vec<u8>> {
+    let mut child = command(program()?)
+        .args(["e", "-so", "-spd", "--"])
+        .arg(archive)
+        .arg(member)
+        .stdout(Stdio::piped())
+        .spawn()
+        .ok()?;
+
+    let mut data = Vec::new();
+    let read = child.stdout.take()?.take(len).read_to_end(&mut data);
+    if read.is_ok() && data.len() as u64 == len {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Some(data);
+    }
+    (read.is_ok() && child.wait().ok()?.success()).then_some(data)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -273,6 +295,8 @@ mod tests {
         let rom = entries.iter().find(|e| e.path.ends_with(".gba")).unwrap();
         assert_eq!(read(&archive, &[&rom.path], 100).unwrap(), b"ROM");
         assert_eq!(read(&archive, &[&rom.path], 2), None);
+        assert_eq!(read_start(&archive, &rom.path, 2).unwrap(), b"RO");
+        assert_eq!(read_start(&archive, &rom.path, 100).unwrap(), b"ROM");
         assert_eq!(list(&dir.path().join("missing.7z")), None);
     }
 }

@@ -645,8 +645,24 @@ nearest-neighbour so the pixels stay sharp, and the logo 60 high, and grows to 5
 only in the tests: the cloud session can't reach libretro's thumbnail server, so whether every
 list has a `Named_Logos` folder, and how the window looks, is for the maintainer to see on the
 Linux computer (filter GBA in the library, open "Info"). A list without the folder shows no logo
-and asks again at the next "Info". Still open: archives (RAR/7z) of discs, whose game ID isn't
-read.
+and asks again at the next "Info".
+
+**Thirteenth pull request** (2026-12-17, branch `claude/m2-archived-discs`, on top of the
+twelfth): discs in archives. A zip, RAR or 7z with one Wii or GameCube disc in it (or the discs of
+one game, `Disc 1.iso` and `Disc 2.iso`: names that differ only in digits) takes the disc's game
+ID, so it gets GameTDB's name, the Redump release and the cover like an unpacked disc; the header
+also says whether it is Wii or GameCube, wherever the archive is. Only the first 4 MiB of the disc
+are unpacked (`sevenzip::read_start` stops 7-Zip there; zips with the `zip` crate), enough for
+the header of every format `wii-disc-info` reads, GCZ's block table included. A release folder of
+RAR parts without a game ID in its names is read from its first part. Archives in a Wii or
+GameCube folder are looked into now (before, only those of platforms with a ROM list), and what
+was found is kept in `library-archives.json` with the disc; entries written before (no
+`version`) are looked into once more. An archive with discs of several games stays an archive,
+and one of a disc isn't a "drive game": copying it to the drive needs unpacking it first (not
+built). Tried only in the tests (fake discs in zip, 7z, and a 7z under a RAR part's name, as
+7-Zip can't write RAR); on the real collection, discs in archives are rare (the scan of
+2026-11-12 found none in RARs), so the maintainer's scan on the Linux computer shows what it
+finds. Still open: copying an archived disc to the drive (unpack, then import).
 
 ### M2b · Explain and repair bad dumps (M) – after M2
 
