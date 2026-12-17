@@ -26,7 +26,7 @@ CFLAGS_i686_unknown_linux_gnu = "-O3 -flto"
 CXXFLAGS_i686_unknown_linux_gnu = "-O3 -flto -stdlib=libstdc++"
 
 # /EHsc: UnRAR (the RAR helper) throws C++ exceptions, which clang-cl leaves off without it.
-# -maes -mssse3 (x86 and x64): UnRAR's AES and SSSE3 code, which it runs only after asking the
+# -maes -mssse3 (x64; 32-bit Windows gets no helper, see the Justfile): UnRAR's AES and SSSE3 code, which it runs only after asking the
 # CPU, marks its functions for GCC only; cl needs nothing, clang-cl the switches. Nothing else
 # here is C++. Should clang use SSSE3 elsewhere, a CPU without it (Intel before 2006, AMD before
 # 2011) stops the helper, and the app falls back to 7-Zip.
@@ -45,7 +45,7 @@ CXXFLAGS_aarch64_pc_windows_msvc = "/EHsc /clang:-O3 /clang:-flto /clang:-fuse-l
 CC_i686_win7_windows_msvc = "clang-cl"
 CXX_i686_win7_windows_msvc = "clang-cl"
 CFLAGS_i686_win7_windows_msvc = "/clang:-O3"
-CXXFLAGS_i686_win7_windows_msvc = "/EHsc /clang:-maes /clang:-mssse3 /clang:-O3"
+CXXFLAGS_i686_win7_windows_msvc = "/clang:-O3"
 
 CC_x86_64_apple_darwin = "clang"
 CXX_x86_64_apple_darwin = "clang++"

@@ -57,24 +57,32 @@ package-linux-i686: (_package-linux "i686")
 [windows]
 _build-windows target arch variant:
     cargo build-dist-windows-{{variant}} --target {{target}}
-    cargo build-dist-unrar --target {{target}}
     New-Item -ItemType Directory -Force -Path out | Out-Null
     Copy-Item -Path target\{{target}}\release\UltimateGameBackupManager.exe -Destination out\UltimateGameBackupManager-windows-{{arch}}.exe
+
+# the RAR helper (LICENSES/UnRAR-exception.md); not for 32-bit Windows: unrar_sys declares
+# UnRAR's __stdcall functions and callbacks as extern "C", which only 64-bit Windows forgives
+[windows]
+_build-windows-unrar target arch:
+    cargo build-dist-unrar --target {{target}}
     Copy-Item -Path target\{{target}}\release\ugbm-unrar.exe -Destination out\ugbm-unrar-windows-{{arch}}.exe
 
 [windows]
-build-windows-x64: (_build-windows "x86_64-win7-windows-msvc" "x64" "modern")
+build-windows-x64: (_build-windows "x86_64-win7-windows-msvc" "x64" "modern") (_build-windows-unrar "x86_64-win7-windows-msvc" "x64")
 [windows]
-build-windows-arm64: (_build-windows "aarch64-pc-windows-msvc" "arm64" "modern")
+build-windows-arm64: (_build-windows "aarch64-pc-windows-msvc" "arm64" "modern") (_build-windows-unrar "aarch64-pc-windows-msvc" "arm64")
 [windows]
 build-windows-x86: (_build-windows "i686-win7-windows-msvc" "x86" "legacy")
 
-# the .exe alone (RAR then needs 7-Zip), and a .zip with the RAR helper next to it
-# (LICENSES/UnRAR-exception.md)
+# the .exe alone (RAR then needs 7-Zip)
 [windows]
 _package-windows arch:
     New-Item -ItemType Directory -Force -Path dist | Out-Null
     Copy-Item -Path "out\UltimateGameBackupManager-windows-{{arch}}.exe" -Destination "dist\UltimateGameBackupManager-{{version_name}}-windows-{{arch}}.exe"
+
+# and a .zip with the RAR helper next to it (LICENSES/UnRAR-exception.md)
+[windows]
+_package-windows-zip arch:
     New-Item -ItemType Directory -Force -Path zip | Out-Null
     Copy-Item -Path "out\UltimateGameBackupManager-windows-{{arch}}.exe" -Destination "zip\UltimateGameBackupManager.exe"
     Copy-Item -Path "out\ugbm-unrar-windows-{{arch}}.exe" -Destination "zip\ugbm-unrar.exe"
@@ -82,9 +90,9 @@ _package-windows arch:
     Compress-Archive -Force -Path "zip\*" -DestinationPath "dist\UltimateGameBackupManager-{{version_name}}-windows-{{arch}}.zip"
 
 [windows]
-package-windows-x64: (_package-windows "x64")
+package-windows-x64: (_package-windows "x64") (_package-windows-zip "x64")
 [windows]
-package-windows-arm64: (_package-windows "arm64")
+package-windows-arm64: (_package-windows "arm64") (_package-windows-zip "arm64")
 [windows]
 package-windows-x86: (_package-windows "x86")
 
