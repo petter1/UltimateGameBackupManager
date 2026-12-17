@@ -16,15 +16,20 @@ default:
 [linux]
 _build-linux target arch:
     cargo build-dist-appimage --target {{target}}
-    cargo build-dist-unrar --target {{target}}
     mkdir -p out
     cp target/{{target}}/release/UltimateGameBackupManager out/UltimateGameBackupManager-linux-{{arch}}
+
+# the RAR helper (LICENSES/UnRAR-exception.md); not for i686: the build image has no 32-bit copy of
+# the devtoolset's libstdc++_nonshared, which its libstdc++ needs (the AppImage reads RAR through 7-Zip)
+[linux]
+_build-linux-unrar target arch:
+    cargo build-dist-unrar --target {{target}}
     cp target/{{target}}/release/ugbm-unrar out/ugbm-unrar-linux-{{arch}}
 
 [linux]
-build-linux-x86_64: (_build-linux "x86_64-unknown-linux-gnu" "x86_64")
+build-linux-x86_64: (_build-linux "x86_64-unknown-linux-gnu" "x86_64") (_build-linux-unrar "x86_64-unknown-linux-gnu" "x86_64")
 [linux]
-build-linux-aarch64: (_build-linux "aarch64-unknown-linux-gnu" "aarch64")
+build-linux-aarch64: (_build-linux "aarch64-unknown-linux-gnu" "aarch64") (_build-linux-unrar "aarch64-unknown-linux-gnu" "aarch64")
 [linux]
 build-linux-i686: (_build-linux "i686-unknown-linux-gnu" "i686")
 
@@ -32,8 +37,8 @@ build-linux-i686: (_build-linux "i686-unknown-linux-gnu" "i686")
 _package-linux $ARCH:
     cp -rP package/linux/AppDir UltimateGameBackupManager.AppDir
     install -Dm0755 out/UltimateGameBackupManager-linux-{{ARCH}} UltimateGameBackupManager.AppDir/usr/bin/UltimateGameBackupManager
-    # the RAR helper, next to the app (LICENSES/UnRAR-exception.md)
-    install -Dm0755 out/ugbm-unrar-linux-{{ARCH}} UltimateGameBackupManager.AppDir/usr/bin/ugbm-unrar
+    # the RAR helper, next to the app, where it was built (LICENSES/UnRAR-exception.md)
+    if [ -f out/ugbm-unrar-linux-{{ARCH}} ]; then install -Dm0755 out/ugbm-unrar-linux-{{ARCH}} UltimateGameBackupManager.AppDir/usr/bin/ugbm-unrar; fi
     mkdir -p UltimateGameBackupManager.AppDir/usr/share/doc/UltimateGameBackupManager
     cp -r LICENSES UltimateGameBackupManager.AppDir/usr/share/doc/UltimateGameBackupManager/LICENSES
 
