@@ -34,6 +34,8 @@ _package-linux $ARCH:
     install -Dm0755 out/UltimateGameBackupManager-linux-{{ARCH}} UltimateGameBackupManager.AppDir/usr/bin/UltimateGameBackupManager
     # the RAR helper, next to the app (LICENSES/UnRAR-exception.md)
     install -Dm0755 out/ugbm-unrar-linux-{{ARCH}} UltimateGameBackupManager.AppDir/usr/bin/ugbm-unrar
+    mkdir -p UltimateGameBackupManager.AppDir/usr/share/doc/UltimateGameBackupManager
+    cp -r LICENSES UltimateGameBackupManager.AppDir/usr/share/doc/UltimateGameBackupManager/LICENSES
 
     mkdir -p dist && cd dist && appimagetool \
         --comp zstd --mksquashfs-opt -Xcompression-level --mksquashfs-opt 19 \
@@ -117,6 +119,7 @@ package-macos-universal:
     # The RAR helper, next to the app's binary (LICENSES/UnRAR-exception.md)
     lipo -create out/ugbm-unrar-macos-x86_64 out/ugbm-unrar-macos-arm64 -output UltimateGameBackupManager.app/Contents/MacOS/ugbm-unrar
     chmod +x UltimateGameBackupManager.app/Contents/MacOS/ugbm-unrar
+    cp -r LICENSES UltimateGameBackupManager.app/Contents/Resources/LICENSES
 
     # Sign the .app bundle
     codesign --force --deep -s - UltimateGameBackupManager.app
