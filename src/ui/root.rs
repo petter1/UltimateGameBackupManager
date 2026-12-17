@@ -12,8 +12,8 @@ use crate::{
         },
         modals::{
             Modal, confirm_scub::confirm_scrub, delete_dir::delete_dir, delete_title::delete_title,
-            game_info::game_info, homebrew_app_info::homebrew_app_info, osc_app_info::osc_app_info,
-            qr_install::qr_install,
+            game_info::game_info, homebrew_app_info::homebrew_app_info, library_info::library_info,
+            osc_app_info::osc_app_info, qr_install::qr_install,
         },
         pages::{
             Page, about::about, consoles::consoles, games::games, homebrew_apps::homebrew_apps,
@@ -24,7 +24,7 @@ use crate::{
 };
 use iced::{
     Background, Element, Length, Theme, color,
-    widget::{column, container, opaque, row, stack},
+    widget::{column, container, opaque, row, space, stack},
 };
 
 pub fn view(state: &AppState) -> Element<'_, Message> {
@@ -67,6 +67,12 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
                         delete_title(*addr, title, name, state)
                     }
                     Modal::QrInstall => qr_install(state),
+                    Modal::LibraryInfo(path) => {
+                        match state.library.items.iter().find(|i| &i.path == path) {
+                            Some(item) => library_info(item, state),
+                            None => space().into(),
+                        }
+                    }
                 })
                 .center(Length::Fill)
                 .style(|theme: &Theme| container::Style {

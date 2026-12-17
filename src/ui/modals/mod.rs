@@ -10,6 +10,7 @@ pub mod delete_dir;
 pub mod delete_title;
 pub mod game_info;
 pub mod homebrew_app_info;
+pub mod library_info;
 pub mod osc_app_info;
 pub mod qr_install;
 
@@ -24,4 +25,6 @@ pub enum Modal {
     DeleteTitle(SocketAddr, Title, String),
     /// The QR code for FBI; what it serves is `AppState::qr_install`
     QrInstall,
+    /// the library item at this path
+    LibraryInfo(PathBuf),
 }

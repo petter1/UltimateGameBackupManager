@@ -106,7 +106,7 @@ pub enum Message {
     RemoveRomSource(PathBuf),
     CopyToDrive(PathBuf),
     /// a release's box art was downloaded: the list's platform, the release, where it is kept
-    GotBoxart(Platform, String, PathBuf),
+    GotBoxart(Platform, String, iced::widget::image::Handle),
     /// the release's entry in libretro-database: the list's platform and the release's name
     OpenRelease(Platform, String),
     InstallOnConsole(PathBuf, SocketAddr),
@@ -116,6 +116,7 @@ pub enum Message {
     /// Asks before deleting: the title and its name
     AskDeleteTitle(SocketAddr, Title, String),
     TitleAction(SocketAddr, TitleAction, Title, String),
+    OpenLibraryInfo(PathBuf),
     CopyShownToDrive,
     GotDrives(Vec<Drive>),
     OpenDrive(PathBuf, Page),
