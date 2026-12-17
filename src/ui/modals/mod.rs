@@ -10,6 +10,7 @@ pub mod delete_dir;
 pub mod delete_title;
 pub mod game_info;
 pub mod homebrew_app_info;
+pub mod library_info;
 pub mod osc_app_info;
 
 #[derive(Debug, Clone)]
@@ -21,4 +22,6 @@ pub enum Modal {
     ConfirmScrub(Game),
     /// A title on a console, with its name
     DeleteTitle(SocketAddr, Title, String),
+    /// the library item at this path
+    LibraryInfo(PathBuf),
 }
