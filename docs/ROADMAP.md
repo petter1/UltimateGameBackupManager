@@ -55,6 +55,13 @@ each item is ticked off here (and gets its test log entry) when done.
    three systems, macOS after a rerun (the first found no runner).
 10. ~~**M2, box art in the library** (#67 and #69)~~: done 2026-11-30 on Linux with gamestation
    (the maintainer looked through GBA in the library), see the test log.
+11. **M2, the RAR helper in the macOS release** (#74): the release build never got a macOS
+   runner for the universal bundle. On the Mac: `just build-macos-arm64`, `just
+   build-macos-x86_64` (LLVM 23 and lld from Homebrew, `rust-src`), `npm i -g appdmg`, `just
+   package-macos-universal`; then in the DMG's app `Contents/MacOS/ugbm-unrar` and
+   `Contents/Resources/LICENSES` are there, and with 7-Zip out of `PATH` a RAR in a ROM source
+   is read. Or start the Release workflow on the branch again when runners are free. Test log
+   entry.
 
 **From ps5upload** (compared 2026-11-14): its tests have four layers, cheapest first, and the
 real-hardware one is one command (`npm run smoke:hardware`): it sends files of several sizes to a
@@ -559,8 +566,17 @@ out-of-bounds read at every RAR volume change; sizes over 4 GiB on 32-bit builds
 `src/library/archives.rs` asks them first and the 7-Zip on the computer when they fail. The
 repository is a workspace now: checks run with `--workspace`, and CI fails when the app's
 dependencies hold `unrar`. Releases ship the helper next to the app (AppImage `usr/bin`, the
-macOS bundle's `Contents/MacOS`, a `.zip` on Windows) – **not built yet**: no Actions minutes,
-and the release build needs `rust-src`; to try with the next release build. On the real
+macOS bundle's `Contents/MacOS`, a `.zip` on Windows besides the `.exe` alone), with `LICENSES`
+beside it (AppImage `usr/share/doc`, the bundle's `Resources`, the `.zip`). **Release build tried
+2026-12-17** (the Release workflow started by hand on the branch, which builds everything and
+publishes nothing): Linux x86_64 and aarch64, Windows x64 and arm64 build with the helper,
+macOS arm64 and x86_64 built it in earlier runs; the universal macOS bundle and its DMG were
+never reached (no macOS runner, item 11 in "Waiting for the Mac"). What it took: libstdc++
+instead of libc++ on Linux (unrar_sys asks clang for libc++), `/EHsc` and `-maes -mssse3` for
+clang-cl (UnRAR throws exceptions; its AES and SSSE3 code is marked for GCC only and checks the
+CPU at run time). No helper for 32-bit: on Windows unrar_sys declares UnRAR's `__stdcall`
+functions as `extern "C"` (doesn't link, would break the stack at the callbacks), and the i686
+image has no 32-bit `libstdc++_nonshared`; both read RAR through 7-Zip. On the real
 collection without 7-Zip in `PATH`: the same result as with 7-Zip for all 93 archives (5 Loadiine
 RARs with 42 names, two multi-part RARs, both `.7z` GBA hacks with the same SHA-1). Still to
 come from ps5upload's RAR code: passwords, unpacking for copying or installing.

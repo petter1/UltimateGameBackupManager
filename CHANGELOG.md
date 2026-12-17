@@ -70,8 +70,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 🗜️ RAR and 7z archives no longer need 7-Zip: the app reads 7z itself and RAR through a small
   program of its own next to it (`ugbm-unrar`, with UnRAR), both taken over from
   [ps5upload](https://github.com/phantomptr/ps5upload). 7-Zip is still asked when one of them
-  can't read an archive. On Windows the `.zip` download has the RAR program; the `.exe` alone
-  still needs 7-Zip for RAR.
+  can't read an archive. On Windows the `.zip` download (64-bit and ARM) has the RAR program;
+  the `.exe` alone and the 32-bit builds for Windows and Linux still need 7-Zip for RAR.
   When Windows refuses to start the RAR program (Smart App Control, an app-control policy or
   antivirus, as the build isn't code-signed), the message says so, as ps5upload's does.
   A zip under a ROM's name ("game.gba") is read without 7-Zip too.
