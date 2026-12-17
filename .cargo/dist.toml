@@ -2,26 +2,28 @@
 AWS_LC_SYS_NO_JITTER_ENTROPY = "1"
 AWS_LC_SYS_CFLAGS = "-fno-lto"
 
+# -stdlib=libstdc++: unrar_sys (the RAR helper) asks clang for libc++, whose headers the build
+# images lack and which Linux desktops don't have; this flag comes later on the line and wins
 CC_x86_64_unknown_linux_gnu = "clang"
 CXX_x86_64_unknown_linux_gnu = "clang++"
 AR_x86_64_unknown_linux_gnu = "llvm-ar"
 RANLIB_x86_64_unknown_linux_gnu = "llvm-ranlib"
 CFLAGS_x86_64_unknown_linux_gnu = "-O3 -flto"
-CXXFLAGS_x86_64_unknown_linux_gnu = "-O3 -flto"
+CXXFLAGS_x86_64_unknown_linux_gnu = "-O3 -flto -stdlib=libstdc++"
 
 CC_aarch64_unknown_linux_gnu = "clang"
 CXX_aarch64_unknown_linux_gnu = "clang++"
 AR_aarch64_unknown_linux_gnu = "llvm-ar"
 RANLIB_aarch64_unknown_linux_gnu = "llvm-ranlib"
 CFLAGS_aarch64_unknown_linux_gnu = "-O3 -flto"
-CXXFLAGS_aarch64_unknown_linux_gnu = "-O3 -flto"
+CXXFLAGS_aarch64_unknown_linux_gnu = "-O3 -flto -stdlib=libstdc++"
 
 CC_i686_unknown_linux_gnu = "clang"
 CXX_i686_unknown_linux_gnu = "clang++"
 AR_i686_unknown_linux_gnu = "llvm-ar"
 RANLIB_i686_unknown_linux_gnu = "llvm-ranlib"
 CFLAGS_i686_unknown_linux_gnu = "-O3 -flto"
-CXXFLAGS_i686_unknown_linux_gnu = "-O3 -flto"
+CXXFLAGS_i686_unknown_linux_gnu = "-O3 -flto -stdlib=libstdc++"
 
 CC_x86_64_win7_windows_msvc = "clang-cl"
 CXX_x86_64_win7_windows_msvc = "clang-cl"
