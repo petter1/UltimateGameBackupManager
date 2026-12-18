@@ -654,6 +654,104 @@ struct Contents {
     rom: Option<String>,
     /// Wii U titles in it in Loadiine's form (a folder with `meta/meta.xml`): title ID and name
     titles: Vec<(u64, String)>,
+    /// the Wii or GameCube disc in it, when it holds one (or the discs of one game)
+    #[serde(default)]
+    disc: Option<ArchivedDisc>,
+}
+
+/// A Wii or GameCube disc in an archive, as its header says
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+struct ArchivedDisc {
+    /// its path in the archive
+    path: String,
+    game_id: String,
+    is_wii: bool,
+}
+
+impl ArchivedDisc {
+    /// Reads the header at the start of a disc's data (ISO, WBFS, RVZ, WIA, CISO, GCZ)
+    fn read(path: String, start: &[u8]) -> Option<Self> {
+        let disc = wii_disc_info::Meta::read(start).ok()?;
+        Some(Self {
+            path,
+            game_id: disc.game_id().as_str().to_string(),
+            is_wii: disc.is_wii(),
+        })
+    }
+
+    fn platform(&self) -> Platform {
+        if self.is_wii {
+            Platform::Wii
+        } else {
+            Platform::GameCube
+        }
+    }
+}
+
+/// This much of a disc's start is read for its header: GCZ keeps a table of its blocks before
+/// the first one, which is longer the larger the disc
+const DISC_START_LEN: u64 = 4 * 1024 * 1024;
+
+/// Whether a platform's folder may hold archives of Wii or GameCube discs
+fn holds_discs(platform: Platform) -> bool {
+    matches!(platform, Platform::Wii | Platform::GameCube)
+}
+
+/// The disc to read in an archive, of the files `names` in it: the one disc, or the first of
+/// several whose names differ only in digits (`Disc 1.iso`, `Disc 2.iso`: one game). Several
+/// other discs are a pack of games, which isn't one item.
+fn disc_to_read<'a>(names: impl Iterator<Item = &'a str>) -> Option<&'a str> {
+    let mut discs: Vec<&str> = names
+        .filter(|name| {
+            let slash = name.replace('\\', "/");
+            let file_name = slash.rsplit('/').next().unwrap_or_default();
+            !slash.starts_with("__MACOSX/")
+                && !file_name.starts_with('.')
+                && matches!(classify(Path::new(&slash)), Some((_, ItemKind::Disc)))
+        })
+        .collect();
+    discs.sort_unstable();
+    let without_digits = |name: &str| name.replace(|c: char| c.is_ascii_digit(), "");
+    let first = *discs.first()?;
+    discs
+        .iter()
+        .all(|disc| without_digits(disc) == without_digits(first))
+        .then_some(first)
+}
+
+/// The Wii or GameCube disc in a zip, read from its header
+fn disc_in_zip(path: &Path) -> Option<ArchivedDisc> {
+    let mut archive = zip::ZipArchive::new(BufReader::new(File::open(path).ok()?)).ok()?;
+    let names: Vec<String> = (0..archive.len())
+        .filter_map(|i| {
+            let entry = archive.by_index_raw(i).ok()?;
+            (!entry.is_dir()).then(|| entry.name().ok().map(|n| n.into_owned()))?
+        })
+        .collect();
+    let member = disc_to_read(names.iter().map(String::as_str))?.to_string();
+    let mut start = Vec::new();
+    archive
+        .by_name(&member)
+        .ok()?
+        .take(DISC_START_LEN)
+        .read_to_end(&mut start)
+        .ok()?;
+    ArchivedDisc::read(member, &start)
+}
+
+/// The first part of a release split into RAR parts: `x.rar` (with `x.r00` …) or `x.part01.rar`
+fn first_part(dir: &Path) -> Option<PathBuf> {
+    let mut parts: Vec<PathBuf> = fs::read_dir(dir)
+        .ok()?
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|p| {
+            let name = p.file_name().and_then(OsStr::to_str).unwrap_or_default();
+            name.to_ascii_lowercase().ends_with(".rar") && !is_later_part(name)
+        })
+        .collect();
+    parts.sort();
+    parts.into_iter().next()
 }
 
 /// What an archive held when it had this size and time of the last change
@@ -664,7 +762,13 @@ struct Peeked {
     /// last change, in nanoseconds since 1970
     modified: u64,
     contents: Contents,
+    /// what was looked for: an archive peeked before discs were read is looked into again
+    #[serde(default)]
+    version: u32,
 }
+
+/// The version of [`Peeked`]: 1 reads discs
+const PEEK_VERSION: u32 = 1;
 
 /// At most this many `meta.xml` are read from one archive (a pack has up to 25 titles)
 const MAX_TITLES_IN_ARCHIVE: usize = 64;
@@ -678,6 +782,7 @@ fn peek(path: &Path, known: &Known) -> Option<Contents> {
         && let Some((peeked, seen)) = archives.get_mut(path)
         && peeked.size == size
         && peeked.modified == modified
+        && peeked.version == PEEK_VERSION
     {
         *seen = true;
         return Some(peeked.contents.clone());
@@ -713,13 +818,24 @@ fn peek(path: &Path, known: &Known) -> Option<Contents> {
         .map(|data| titles_in_meta_xml(&data))
         .unwrap_or_default();
 
-    let contents = Contents { rom, titles };
+    // only the start of a disc is unpacked, so its header is read without unpacking the disc
+    let disc = rom
+        .is_none()
+        .then(|| disc_to_read(files.iter().map(|e| e.path.as_str())))
+        .flatten()
+        .and_then(|member| {
+            let start = sevenzip::read_start(path, member, DISC_START_LEN)?;
+            ArchivedDisc::read(member.to_string(), &start)
+        });
+
+    let contents = Contents { rom, titles, disc };
     if let Ok(mut archives) = known.archives.lock() {
         let peeked = Peeked {
             path: path.to_path_buf(),
             size,
             modified,
             contents: contents.clone(),
+            version: PEEK_VERSION,
         };
         archives.insert(path.to_path_buf(), (peeked, true));
     }
@@ -929,6 +1045,19 @@ fn read_item(
             release: None,
             path,
         };
+        // a Wii or GameCube disc in the parts: its game ID from its header
+        if item.id.is_none()
+            && holds_discs(platform)
+            && let Some(disc) = first_part(&item.path)
+                .and_then(|part| peek(&part, known))
+                .and_then(|contents| contents.disc)
+        {
+            item.platform = disc.platform();
+            if let Some(title) = twbm_idmap::get_title(&disc.game_id) {
+                item.name = title.to_string();
+            }
+            item.id = Some(ItemId::Game(disc.game_id));
+        }
         item.identify_disc();
         return Some((item, None));
     }
@@ -991,8 +1120,9 @@ fn read_item(
         return (platform != Platform::Other).then_some((item, None));
     }
 
-    // an archive with one ROM in it is that ROM
+    // an archive with one ROM in it is that ROM; one with a disc takes the disc's game ID
     let mut member = None;
+    let mut disc = None;
     if kind == ItemKind::Archive && is_zip(&item.path) {
         match single_rom_in_zip(&item.path) {
             Some((name, rom_platform)) => {
@@ -1001,21 +1131,32 @@ fn read_item(
                 member = Some(name);
             }
             None if platform == Platform::Other => return None,
+            None if holds_discs(platform) => disc = disc_in_zip(&item.path),
             None => {}
         }
     } else if kind == ItemKind::Archive
-        && romdb::has_database(platform)
+        && (romdb::has_database(platform) || holds_discs(platform))
         && !is_later_part(&item.name)
         // named after a title ID: a Wii U inject, not a ROM; not looked into, as there are
         // thousands of them
         && !is_title_id_name(&item.name)
         && leading_title_id(&item.name).is_none()
-        && let Some(rom) = peek(&item.path, known).and_then(|contents| contents.rom)
-        && let Some((rom_platform, ItemKind::Rom)) = classify(Path::new(&rom))
+        && let Some(contents) = peek(&item.path, known)
     {
-        item.kind = ItemKind::Rom;
-        item.platform = rom_platform;
-        member = Some(rom);
+        let rom_platform = contents
+            .rom
+            .as_deref()
+            .and_then(|rom| match classify(Path::new(rom)) {
+                Some((rom_platform, ItemKind::Rom)) => Some(rom_platform),
+                _ => None,
+            });
+        if let Some(rom_platform) = rom_platform {
+            item.kind = ItemKind::Rom;
+            item.platform = rom_platform;
+            member = contents.rom;
+        } else {
+            disc = contents.disc;
+        }
     }
 
     match item.kind {
@@ -1071,6 +1212,11 @@ fn read_item(
                 .map_or(item.name.clone(), |(name, _)| name.to_string());
             if let Some(name) = name_of_product(&item.name) {
                 item.name = name;
+            }
+            // the disc's header knows better than the archive's name
+            if let Some(disc) = disc {
+                item.platform = disc.platform();
+                item.id = Some(ItemId::Game(disc.game_id));
             }
             match &item.id {
                 Some(ItemId::Game(id)) => {
@@ -1662,13 +1808,14 @@ mod tests {
         let meta = fs::metadata(&path).unwrap();
         let contents = Contents {
             rom: Some("game.gba".to_string()),
-            titles: Vec::new(),
+            ..Contents::default()
         };
         let peeked = Peeked {
             path: path.clone(),
             size: meta.len(),
             modified: modified_nanos(&meta).unwrap(),
             contents: contents.clone(),
+            version: PEEK_VERSION,
         };
         let known = Known::default().with_archives(vec![
             peeked.clone(),
@@ -1679,7 +1826,21 @@ mod tests {
         ]);
         assert_eq!(peek(&path, &known), Some(contents));
         // only what this scan came across is kept
-        assert_eq!(known.archives_seen(), vec![peeked]);
+        assert_eq!(known.archives_seen(), vec![peeked.clone()]);
+
+        // peeked before discs were read: looked into again (and that fails)
+        let old = Known::default().with_archives(vec![Peeked {
+            version: 0,
+            ..peeked.clone()
+        }]);
+        assert_eq!(peek(&path, &old), None);
+        // a file of an older version, without the fields added since, still reads
+        let json = serde_json::to_string(&peeked)
+            .unwrap()
+            .replace(",\"disc\":null", "")
+            .replace(",\"version\":1", "");
+        let read: Peeked = serde_json::from_str(&json).unwrap();
+        assert_eq!((read.version, read.contents.disc), (0, None));
 
         // changed: listed again, and that fails
         fs::write(&path, b"not an archive, and longer").unwrap();
@@ -1775,6 +1936,144 @@ mod tests {
         assert_eq!(checked[0].sha1, checked[1].sha1);
         // three archives looked into, remembered for the next scan
         assert_eq!(known.archives_seen().len(), 3);
+    }
+
+    /// The start of a fake disc: its header and nothing else
+    fn fake_disc(game_id: &str, wii: bool) -> Vec<u8> {
+        let mut data = vec![0u8; 0x10000];
+        data[..6].copy_from_slice(game_id.as_bytes());
+        data[0x20..0x24].copy_from_slice(b"TEST");
+        if wii {
+            data[0x18..0x1c].copy_from_slice(&[0x5D, 0x1C, 0x9E, 0xA3]);
+        } else {
+            data[0x1c..0x20].copy_from_slice(&[0xC2, 0x33, 0x9F, 0x3D]);
+        }
+        data
+    }
+
+    #[test]
+    fn the_disc_to_read_is_the_one_or_the_first_of_one_game() {
+        let pick = |names: &[&'static str]| disc_to_read(names.iter().copied());
+        assert_eq!(
+            pick(&["readme.txt", "Game/game.iso"]),
+            Some("Game/game.iso")
+        );
+        assert_eq!(
+            pick(&["Game (Disc 2).iso", "Game (Disc 1).iso"]),
+            Some("Game (Disc 1).iso")
+        );
+        // two games: a pack, not one item
+        assert_eq!(pick(&["Zelda.wbfs", "Metroid.wbfs"]), None);
+        assert_eq!(pick(&["__MACOSX/._game.iso", "game.iso"]), Some("game.iso"));
+        assert_eq!(pick(&["game.gba", "notes.txt"]), None);
+    }
+
+    #[test]
+    fn a_disc_in_a_zip_gives_the_archive_its_game_id() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("Games");
+        fs::create_dir_all(root.join("Wii")).unwrap();
+        let mut zip = zip::ZipWriter::new(File::create(root.join("Wii/mkw.zip")).unwrap());
+        zip.start_file(
+            "Mario Kart Wii/game.iso",
+            zip::write::SimpleFileOptions::default(),
+        )
+        .unwrap();
+        std::io::Write::write_all(&mut zip, &fake_disc("RMCP01", true)).unwrap();
+        zip.finish().unwrap();
+
+        let progress = AtomicUsize::new(0);
+        let (items, _) = scan_source(&root, &progress, &Known::default());
+        let [item] = items.as_slice() else {
+            panic!("{items:?}");
+        };
+        assert_eq!(item.kind, ItemKind::Archive);
+        assert_eq!(item.platform, Platform::Wii);
+        assert_eq!(item.id, Some(ItemId::Game("RMCP01".into())));
+        assert_eq!(Some(item.name.as_str()), twbm_idmap::get_title("RMCP01"));
+        assert!(item.release.is_some());
+        // an archive of a disc isn't a disc: it can't go to the drive as it is
+        assert!(!item.is_drive_game());
+    }
+
+    /// Packs 7z archives of discs with the 7-Zip on this computer; skipped without one
+    #[test]
+    fn discs_in_7z_and_rar_releases_are_read_with_7zip() {
+        let Some(program) = sevenzip::program() else {
+            eprintln!("no 7-Zip here: skipped");
+            return;
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("Games");
+        let pack = |archive: &Path, files: &[(&str, &[u8])]| {
+            let src = dir.path().join("src");
+            let _ = fs::remove_dir_all(&src);
+            for (name, data) in files {
+                let path = src.join(name);
+                fs::create_dir_all(path.parent().unwrap()).unwrap();
+                fs::write(path, data).unwrap();
+            }
+            fs::create_dir_all(archive.parent().unwrap()).unwrap();
+            // 7-Zip can't write RAR: a 7z under a RAR part's name, which it reads all the same
+            let packed = std::process::Command::new(program)
+                .current_dir(&src)
+                .args(["a", "-bd", "-t7z"])
+                .arg(archive)
+                .arg(".")
+                .stdout(std::process::Stdio::null())
+                .status()
+                .unwrap();
+            assert!(packed.success());
+        };
+
+        // a GameCube game in the Wii folder: the header says GameCube
+        pack(
+            &root.join("Wii/melee.7z"),
+            &[("melee.iso", &fake_disc("GALE01", false))],
+        );
+        // a release folder of RAR parts, named without the game ID
+        pack(
+            &root.join("Wii/Mario.Kart.Wii.PAL-RLS/rls.part01.rar"),
+            &[("rls.iso", &fake_disc("RMCP01", true))],
+        );
+        fs::write(root.join("Wii/Mario.Kart.Wii.PAL-RLS/rls.part02.rar"), b"x").unwrap();
+        // two games in one archive: not read
+        pack(
+            &root.join("Wii/pack.7z"),
+            &[("a.iso", &fake_disc("GALE01", false)), ("b.wbfs", b"x")],
+        );
+
+        let progress = AtomicUsize::new(0);
+        let known = Known::default();
+        let (mut items, _) = scan_source(&root, &progress, &known);
+        items.sort_by(|a, b| a.path.cmp(&b.path));
+        let summary: Vec<_> = items
+            .iter()
+            .map(|item| (item.kind, item.platform, item.id.clone()))
+            .collect();
+        let game = |id: &str| Some(ItemId::Game(id.into()));
+        assert_eq!(
+            summary,
+            [
+                (ItemKind::Archive, Platform::Wii, game("RMCP01")),
+                (ItemKind::Archive, Platform::GameCube, game("GALE01")),
+                (ItemKind::Archive, Platform::Wii, None),
+            ]
+        );
+        assert_eq!(
+            Some(items[0].name.as_str()),
+            twbm_idmap::get_title("RMCP01")
+        );
+        assert!(items[1].release.is_some());
+        // remembered with the disc, so the next scan doesn't unpack anything
+        let peeked = known.archives_seen();
+        assert_eq!(peeked.len(), 3);
+        assert!(peeked.iter().any(|p| {
+            p.contents
+                .disc
+                .as_ref()
+                .is_some_and(|d| d.path == "melee.iso" && d.game_id == "GALE01" && !d.is_wii)
+        }));
     }
 
     #[test]
