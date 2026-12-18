@@ -281,6 +281,8 @@ start from `main` and only see what is there, so the update goes to `main` in it
 
 - Plan and milestones: [docs/ROADMAP.md](docs/ROADMAP.md); tests on real hardware:
   [docs/TESTLOG.md](docs/TESTLOG.md).
+- How a library scan works, with diagrams: [docs/LIBRARY.md](docs/LIBRARY.md); CI, stacked
+  pull requests and the release workflow: [docs/GIT_WORKFLOW.md](docs/GIT_WORKFLOW.md).
 - What [vcinject](https://github.com/petter1/vcinject) does and this app doesn't yet (compared
   2026-11-10, both `main`s and every branch): in the roadmap, marked "From vcinject" in M1, M2,
   M2b, M4, M5, M5b, M6 and M9. New in the plan since then: the first install of vcinject Link
