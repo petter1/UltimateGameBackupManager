@@ -114,7 +114,7 @@ original and it's great.
 
 How branches, commits, pull requests and releases work here: [docs/GIT_WORKFLOW.md](docs/GIT_WORKFLOW.md).
 What's planned: [docs/ROADMAP.md](docs/ROADMAP.md). What was tested on real hardware:
-[docs/TESTLOG.md](docs/TESTLOG.md).
+[docs/TESTLOG.md](docs/TESTLOG.md). How the library is scanned: [docs/LIBRARY.md](docs/LIBRARY.md).
 
 ## :heart: Credits
 
