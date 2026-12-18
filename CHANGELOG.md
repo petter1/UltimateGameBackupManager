@@ -91,6 +91,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   from GameTDB by game ID, kept once for both.
 - 🩹 An outage of libretro's thumbnail server no longer marks every box art as missing for a
   month: the next scan asks again, and the discs' covers from GameTDB load all the same.
+- 🎬 The "Info" window of a ROM the game databases know shows its title screen and logo from
+  libretro's thumbnail server too, the title screen in sharp pixels as the console drew it.
+  They are downloaded when the window opens for the first time and kept in the data folder.
 
 ## [v6.1.9] - 2026-10-21
 

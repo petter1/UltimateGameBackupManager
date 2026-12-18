@@ -1162,6 +1162,8 @@ pub struct LibraryState {
     pub platform: Option<Platform>,
     pub search: String,
     pub show_sources: bool,
+    /// the title screens and logos loaded for the game info, by list's platform and release
+    pub extras: std::collections::HashMap<(Platform, String), artwork::Extras>,
 }
 
 impl LibraryState {
