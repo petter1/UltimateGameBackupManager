@@ -115,6 +115,71 @@ Co-Authored-By: Claude … (for commits written with AI, see AI_POLICY.md)
   The maintainer stays responsible for every change (see [AI_POLICY.md](../AI_POLICY.md)) and can
   revert any merge.
 
+### CI
+
+`.github/workflows/ci.yml` runs on every push to a pull request and to `main` (and by hand).
+A new push to the same branch cancels the run still going (`concurrency`), so a "cancelled" run
+of an older commit is normal.
+
+```mermaid
+flowchart LR
+  push(["Push to a pull request<br/>or to main"]) --> fmt["Format<br/>cargo fmt --all --check<br/>(Linux)"]
+  push --> linux["Clippy and tests<br/>ubuntu-latest"]
+  push --> mac["Clippy and tests<br/>macos-latest"]
+  push --> win["Clippy and tests<br/>windows-latest"]
+  fmt --> green{"All four green?"}
+  linux --> green
+  mac --> green
+  win --> green
+  green -- yes --> ok["Ready to merge,<br/>once reviewed"]
+  green -- no --> look["Read the failed job's log"]
+```
+
+Clippy runs as `cargo clippy --all-targets --locked -- -D warnings`, so a warning fails it; the
+tests as `cargo test --locked`. The same checks before pushing are in
+[CLAUDE.md](../CLAUDE.md#where-things-are).
+
+**The macOS job often finds no runner.** It then ends "cancelled" without a step run, and its
+annotation says "The job was not acquired by Runner … capacity constraints". That isn't a
+failure of the code: run the job again.
+
+```mermaid
+flowchart TD
+  red["A job isn't green"] --> steps{"Did any step run?"}
+  steps -- "no: cancelled,<br/>no runner" --> rerun["Rerun the failed jobs:<br/>gh run rerun run-id --failed"]
+  rerun --> red
+  steps -- yes --> base{"Red on main too?"}
+  base -- yes --> notthis["Not this pull request's:<br/>fix it on main or port the fix"]
+  base -- no --> fix["Fix it on the branch,<br/>check locally, push"]
+```
+
+This repository is public, so its Actions runs cost no minutes, macOS included (the tenfold
+price of macOS minutes applies to private repositories).
+
+### Stacked pull requests
+
+A pull request that needs another one's code is opened on that one's branch, not on `main`
+(#83 on #71, #88 on #83). Once the lower one is squash-merged, the upper one is retargeted to
+`main` and `main` is merged into it:
+
+```mermaid
+flowchart TD
+  lower["#71 squash-merged:<br/>one new commit on main"] --> retarget["#83: base changed to main<br/>(PATCH pulls/83, base=main)"]
+  retarget --> update{"Update branch on GitHub<br/>(PUT pulls/83/update-branch)"}
+  update -- merged --> next["Then the next one up:<br/>#88 gets #83's branch"]
+  update -- conflict --> local["Merge origin/main locally,<br/>resolve, run the checks, push"]
+  local --> same{"Is main's tree the lower<br/>branch's last commit,<br/>which #83 already holds?"}
+  same -- yes --> ours["git merge -s ours origin/main:<br/>#83's content stays as it is"]
+  same -- no --> resolve["Resolve each conflict by hand"]
+  ours --> next
+  resolve --> next
+```
+
+The squash commit has the same content as the lower branch but not its history, which is why
+Git sees conflicts there. When `main` after the squash has the very tree of the lower branch's
+last commit, and the upper branch already contains that commit, the merge changes nothing in
+the upper branch (`git merge -s ours`). Otherwise the conflicts are resolved one by one.
+
 ### When a pull request isn't needed
 
 None: also small documentation changes go through one, so every change on `main` has a pull
@@ -133,6 +198,37 @@ request to look up. A pull request may contain only a typo fix and be merged rig
   publishes it.
 - A fix for a release is made on `main` and released as the next patch version; there are no
   release branches.
+
+The release workflow (`.github/workflows/release.yml`) builds every target on its own runner; Linux
+in a manylinux2014 container (`dockerfiles/`), so the AppImages run on old distributions too.
+Each job runs the Justfile's `build-…` and `package-…` recipes. Only a tag publishes; started by
+hand on a branch (`workflow_dispatch`), it builds everything and keeps the packages as the run's
+artifacts, which is how a change to the packaging is tried before a release.
+
+```mermaid
+flowchart LR
+  start(["Tag vX.Y.Z,<br/>or started by hand"]) --> lx["Linux x86_64"]
+  start --> la["Linux aarch64"]
+  start --> li["Linux i686"]
+  start --> wx["Windows x64"]
+  start --> wa["Windows arm64"]
+  start --> wi["Windows x86"]
+  start --> ma["macOS arm64"]
+  start --> mx["macOS x86_64"]
+  lx --> appimage["AppImages"]
+  la --> appimage
+  li --> appimage
+  wx --> exe["Windows downloads"]
+  wa --> exe
+  wi --> exe
+  ma --> uni["macOS universal:<br/>one app for both,<br/>signed ad hoc, DMG"]
+  mx --> uni
+  appimage --> rel{"A tag?"}
+  exe --> rel
+  uni --> rel
+  rel -- yes --> gh["GitHub release with<br/>package/release-body.md"]
+  rel -- "no: started by hand" --> art["Only the run's artifacts"]
+```
 
 ## TinyWiiBackupManager (upstream)
 
