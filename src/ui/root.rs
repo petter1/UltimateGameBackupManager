@@ -11,8 +11,8 @@ use crate::{
             task_bar::task_bar,
         },
         modals::{
-            Modal, confirm_scub::confirm_scrub, delete_dir::delete_dir, game_info::game_info,
-            homebrew_app_info::homebrew_app_info, library_info::library_info,
+            Modal, confirm_scub::confirm_scrub, delete_dir::delete_dir, delete_title::delete_title,
+            game_info::game_info, homebrew_app_info::homebrew_app_info, library_info::library_info,
             osc_app_info::osc_app_info,
         },
         pages::{
@@ -63,6 +63,9 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
                     Modal::OscAppInfo(app) => osc_app_info(app),
                     Modal::DeleteDir(path) => delete_dir(path),
                     Modal::ConfirmScrub(game) => confirm_scrub(game),
+                    Modal::DeleteTitle(addr, title, name) => {
+                        delete_title(*addr, title, name, state)
+                    }
                     Modal::LibraryInfo(path) => {
                         match state.library.items.iter().find(|i| &i.path == path) {
                             Some(item) => library_info(item, state),

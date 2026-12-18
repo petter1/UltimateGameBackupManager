@@ -5,6 +5,7 @@ use crate::util::size::size_str;
 use crate::{
     config::{ViewAs, ui::view_as::view_as},
     library::{ItemId, ItemKind, LibraryItem, Platform, RomInfo},
+    link::protocol::Console,
     message::Message,
     romdb::{self, Match},
     state::AppState,
@@ -293,6 +294,24 @@ fn buttons<'a>(
             Some(Box::new(|| show_in_folder(item))),
         )
     });
+    if item.kind == ItemKind::Cia && presence(item, state).is_empty() {
+        // one per online 3DS
+        for addr in state
+            .consoles
+            .entries
+            .iter()
+            .filter(|entry| entry.online && entry.info.console() == Some(Console::N3ds))
+            .map(|entry| entry.addr)
+        {
+            buttons.push(button(
+                Icon::Download,
+                "Install on the 3DS",
+                Some(Box::new(move || {
+                    Message::InstallOnConsole(item.path.clone(), addr)
+                })),
+            ));
+        }
+    }
     buttons
 }
 
