@@ -6,9 +6,15 @@
 //! Each picture is downloaded once, made smaller and kept as a JPEG in `covers/libretro/` in the
 //! data folder; a release the server has no picture of is asked for again after a month. The
 //! library shows them turned as a box seen at an angle, like the Wii and GameCube covers.
+//!
+//! Wii and GameCube discs show the same cover as the drive's games: GameTDB's `cover3D` by
+//! game ID, kept in the data folder's `covers/` ([`covers`]), so a game on the drive and in the
+//! library loads its cover once.
 
-use super::{LibraryItem, Platform, box3d};
+use super::{ItemId, LibraryItem, Platform, box3d};
 use crate::{
+    config::PreferredLanguage,
+    games::covers::{self, CoverType},
     romdb::{self, Match},
     util::http,
 };
@@ -23,6 +29,7 @@ use std::{
     path::{Path, PathBuf},
     time::{Duration, SystemTime},
 };
+use wii_disc_info::game_id::GameID;
 
 const THUMBNAILS: &str = "https://thumbnails.libretro.com/";
 
@@ -145,11 +152,17 @@ fn listing(data_dir: &Path, list: &str) -> Result<Vec<String>> {
         return Ok(text.lines().map(str::to_string).collect());
     }
 
+    // a list's folder is never empty: without it (as during an outage of the server on
+    // 2026-11-30, when every folder answered 404) nothing is noted as missing, so the next scan
+    // asks again
     let url = format!("{THUMBNAILS}{}/{BOXARTS}/", encode(list));
     let Some(page) = http::get_bytes(&url, MAX_DOWNLOAD)? else {
-        return Ok(Vec::new());
+        bail!("the thumbnail server has no folder {url}");
     };
     let names = names_in_listing(&String::from_utf8_lossy(&page));
+    if names.is_empty() {
+        bail!("the thumbnail server lists nothing in {url}");
+    }
     if let Some(folder) = kept.parent() {
         fs::create_dir_all(folder)?;
         fs::write(&kept, names.join("\n"))?;
@@ -248,12 +261,7 @@ fn fetch(
         return Ok(Fetched::Kept(path.to_path_buf()));
     }
     let marker = missing_marker(path);
-    let asked_lately = fs::metadata(&marker)
-        .and_then(|m| m.modified())
-        .ok()
-        .and_then(|t| SystemTime::now().duration_since(t).ok())
-        .is_some_and(|age| age < ASK_AGAIN_AFTER);
-    if asked_lately {
+    if asked_lately(&marker) {
         return Ok(Fetched::Missing);
     }
 
@@ -289,53 +297,132 @@ fn fetch(
     Ok(Fetched::Kept(path.to_path_buf()))
 }
 
-/// The release whose box art an item shows: a ROM the databases know by its checksum (by its
-/// serial only the game is known, not the release)
-fn release_of(item: &LibraryItem) -> Option<(Platform, &str)> {
-    let found = item.rom.as_ref()?.identified.as_ref()?;
-    (found.how != Match::Serial).then_some((found.platform, found.release.as_str()))
+/// What an item's picture is of
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Art {
+    /// a release the game databases know: its box art from libretro
+    Release(Platform, String),
+    /// a Wii or GameCube disc: its cover from GameTDB by its game ID, the one the drive's games
+    /// show
+    Disc(GameID),
 }
 
-/// Gives the items of a newer scan the box art the older items show, so it isn't loaded again
+/// What an item shows a picture of: a ROM the databases know by its checksum (by its serial only
+/// the game is known, not the release), or a Wii or GameCube disc whose game ID was read
+fn art_of(item: &LibraryItem) -> Option<Art> {
+    if matches!(item.platform, Platform::Wii | Platform::GameCube)
+        && let Some(ItemId::Game(id)) = &item.id
+    {
+        return id.parse().ok().map(Art::Disc);
+    }
+    let found = item.rom.as_ref()?.identified.as_ref()?;
+    (found.how != Match::Serial).then(|| Art::Release(found.platform, found.release.clone()))
+}
+
+/// Whether the picture of `art` is kept in the data folder
+fn is_kept(data_dir: &Path, art: &Art) -> bool {
+    match art {
+        Art::Release(platform, release) => {
+            boxart_path(data_dir, *platform, release).is_some_and(|path| path.is_file())
+        }
+        Art::Disc(id) => covers::cover_path(&data_dir.join("covers"), *id).is_file(),
+    }
+}
+
+/// Gives the items of a newer scan the picture the older items show, so it isn't loaded again
 pub fn carry_over(old: &[LibraryItem], new: &mut [LibraryItem]) {
-    let shown: HashMap<(Platform, &str), &widget::image::Handle> = old
+    let shown: HashMap<Art, &widget::image::Handle> = old
         .iter()
-        .filter_map(|item| Some((release_of(item)?, item.icon.as_ref()?)))
+        .filter_map(|item| Some((art_of(item)?, item.icon.as_ref()?)))
         .collect();
     for item in new.iter_mut().filter(|item| item.icon.is_none()) {
-        if let Some(handle) = release_of(item).and_then(|release| shown.get(&release)) {
+        if let Some(handle) = art_of(item).and_then(|art| shown.get(&art)) {
             item.icon = Some((*handle).clone());
         }
     }
 }
 
-/// Shows a release's box art on every item of that release
-pub fn show(
-    items: &mut [LibraryItem],
-    platform: Platform,
-    release: &str,
-    handle: &widget::image::Handle,
-) {
+/// Shows a picture on every item of what it is of
+pub fn show(items: &mut [LibraryItem], art: &Art, handle: &widget::image::Handle) {
     for item in items.iter_mut() {
-        if item.icon.is_none() && release_of(item) == Some((platform, release)) {
+        if item.icon.is_none() && art_of(item).as_ref() == Some(art) {
             item.icon = Some(handle.clone());
         }
     }
 }
 
-/// The releases of the items that show no box art yet, each once; those kept in the data folder
+/// What the items that show no picture yet are of, each once; those kept in the data folder
 /// first, so that they are shown also when the server can't be reached
-pub fn wanted(data_dir: &Path, items: &[LibraryItem]) -> Vec<(Platform, String)> {
-    let releases: BTreeSet<(Platform, String)> = items
+pub fn wanted(data_dir: &Path, items: &[LibraryItem]) -> Vec<Art> {
+    let wanted: BTreeSet<Art> = items
         .iter()
         .filter(|item| item.icon.is_none())
-        .filter_map(release_of)
-        .map(|(platform, release)| (platform, release.to_string()))
+        .filter_map(art_of)
         .collect();
-    let (kept, other): (Vec<_>, Vec<_>) = releases.into_iter().partition(|(platform, release)| {
-        boxart_path(data_dir, *platform, release).is_some_and(|path| path.is_file())
-    });
+    let (kept, other): (Vec<_>, Vec<_>) =
+        wanted.into_iter().partition(|art| is_kept(data_dir, art));
     kept.into_iter().chain(other).collect()
+}
+
+/// The cover of a Wii or GameCube disc: the one kept (also by the drive's games), else
+/// downloaded from GameTDB, in its region's language or else in English, and kept as GameTDB has
+/// it; blocking. As with box art, a cover GameTDB doesn't have is asked for again after a month,
+/// and an error means the server doesn't answer.
+pub fn fetch_disc_cover(
+    data_dir: &Path,
+    id: GameID,
+    preferred_language: PreferredLanguage,
+) -> Result<Fetched> {
+    let path = covers::cover_path(&data_dir.join("covers"), id);
+    let (url, english) = covers::cover_urls(id, CoverType::Cover3D, preferred_language);
+    fetch_as_is(&path, &url, english, |url| {
+        http::get_bytes(url, MAX_DOWNLOAD)
+    })
+}
+
+/// [`fetch`] for a picture kept as the server has it (a PNG), with one other URL to try
+fn fetch_as_is(
+    path: &Path,
+    url: &str,
+    other: Option<String>,
+    get: impl Fn(&str) -> Result<Option<Vec<u8>>>,
+) -> Result<Fetched> {
+    if path.is_file() {
+        return Ok(Fetched::Kept(path.to_path_buf()));
+    }
+    let marker = missing_marker(path);
+    if asked_lately(&marker) {
+        return Ok(Fetched::Missing);
+    }
+    let folder = path.parent().unwrap_or(path);
+    fs::create_dir_all(folder)?;
+    let data = match get(url)? {
+        Some(data) => data,
+        None => match other.map(|url| get(&url)).transpose()?.flatten() {
+            Some(data) => data,
+            None => {
+                fs::write(&marker, b"")?;
+                return Ok(Fetched::Missing);
+            }
+        },
+    };
+    if image::guess_format(&data).ok() != Some(ImageFormat::Png) {
+        bail!("{url} isn't a PNG");
+    }
+    let mut file = tempfile::NamedTempFile::new_in(folder)?;
+    file.write_all(&data)?;
+    file.persist(path)?;
+    let _ = fs::remove_file(&marker);
+    Ok(Fetched::Kept(path.to_path_buf()))
+}
+
+/// Whether the server was asked for a picture it didn't have less than a month ago
+fn asked_lately(marker: &Path) -> bool {
+    fs::metadata(marker)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| SystemTime::now().duration_since(t).ok())
+        .is_some_and(|age| age < ASK_AGAIN_AFTER)
 }
 
 /// A kept box art turned into a box seen at an angle ([`box3d`]), ready to be shown
@@ -348,35 +435,55 @@ fn turned(path: &Path) -> Result<widget::image::Handle> {
     ))
 }
 
-/// Loads the box art of `releases` one after the other, downloading what isn't kept yet, and
-/// gives each one turned as a box; stops at the first time the server doesn't answer (no
-/// network), so the next scan tries again
+/// Loads the pictures of `wanted` one after the other, downloading what isn't kept yet: a box art
+/// turned as a box, a disc's cover as GameTDB has it (seen at an angle already). The discs'
+/// covers first, then the box art; each server is left at the first time it doesn't answer (no
+/// network, or an outage), so the next scan tries again, while the other goes on.
 pub fn load(
     data_dir: &'static Path,
-    releases: Vec<(Platform, String)>,
-) -> impl Stream<Item = (Platform, String, widget::image::Handle)> {
-    stream::iter(releases)
-        .then(move |(platform, release)| async move {
-            let shown = smol::unblock({
-                let release = release.clone();
-                move || match fetch_boxart(data_dir, platform, &release)? {
-                    Fetched::Kept(path) => turned(&path).map(Some),
-                    Fetched::Missing => Ok(None),
-                }
+    wanted: Vec<Art>,
+    preferred_language: PreferredLanguage,
+) -> impl Stream<Item = (Art, widget::image::Handle)> {
+    let (discs, releases): (Vec<_>, Vec<_>) = wanted
+        .into_iter()
+        .partition(|art| matches!(art, Art::Disc(_)));
+    let from = |wanted: Vec<Art>| {
+        stream::iter(wanted)
+            .then(move |art| async move {
+                let shown = smol::unblock({
+                    let art = art.clone();
+                    move || picture(data_dir, &art, preferred_language)
+                })
+                .await;
+                (art, shown)
             })
-            .await;
-            (platform, release, shown)
-        })
-        .take_while(|(_, _, shown)| {
-            if let Err(e) = shown {
-                eprintln!("WARNING: box art: {e:#}");
-            }
-            shown.is_ok()
-        })
-        .filter_map(|(platform, release, shown)| match shown {
-            Ok(Some(handle)) => Some((platform, release, handle)),
-            _ => None,
-        })
+            .take_while(|(_, shown)| {
+                if let Err(e) = shown {
+                    eprintln!("WARNING: box art: {e:#}");
+                }
+                shown.is_ok()
+            })
+            .filter_map(|(art, shown)| Some((art, shown.ok()??)))
+    };
+    from(discs).chain(from(releases))
+}
+
+/// The picture of `art`, ready to be shown; downloaded when it isn't kept yet; blocking
+fn picture(
+    data_dir: &Path,
+    art: &Art,
+    preferred_language: PreferredLanguage,
+) -> Result<Option<widget::image::Handle>> {
+    match art {
+        Art::Release(platform, release) => match fetch_boxart(data_dir, *platform, release)? {
+            Fetched::Kept(path) => turned(&path).map(Some),
+            Fetched::Missing => Ok(None),
+        },
+        Art::Disc(id) => match fetch_disc_cover(data_dir, *id, preferred_language)? {
+            Fetched::Kept(path) => Ok(Some(widget::image::Handle::from_bytes(fs::read(path)?))),
+            Fetched::Missing => Ok(None),
+        },
+    }
 }
 
 #[cfg(test)]
@@ -515,5 +622,98 @@ mod tests {
         let other = dir.path().join("Named_Boxarts/Other (USA).jpg");
         assert!(fetch(&other, "u", no_other, |_| Ok(Some(b"<html>".to_vec()))).is_err());
         assert!(!other.exists() && !missing_marker(&other).exists());
+    }
+    fn disc(platform: Platform, id: Option<ItemId>) -> LibraryItem {
+        LibraryItem {
+            path: PathBuf::from("/Volumes/a/game.wbfs"),
+            platform,
+            kind: crate::library::ItemKind::Disc,
+            name: "game".into(),
+            size: 1,
+            id,
+            icon: None,
+            in_cloud: false,
+            copies: Vec::new(),
+            rom: None,
+            release: None,
+        }
+    }
+
+    #[test]
+    fn a_disc_wants_the_cover_the_drive_s_games_show() {
+        let game = |id: &str| Some(ItemId::Game(id.into()));
+        let mkwii: GameID = "RMCP01".parse().unwrap();
+        let ww: GameID = "GZLE01".parse().unwrap();
+        assert_eq!(
+            art_of(&disc(Platform::Wii, game("RMCP01"))),
+            Some(Art::Disc(mkwii))
+        );
+        // a title ID (an archive or a WAD) or no game ID: no cover
+        assert_eq!(art_of(&disc(Platform::Wii, Some(ItemId::Title(1)))), None);
+        assert_eq!(art_of(&disc(Platform::GameCube, None)), None);
+
+        // the kept one first, each game once
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir_all(dir.path().join("covers")).unwrap();
+        fs::write(
+            covers::cover_path(&dir.path().join("covers"), ww),
+            png(8, 8),
+        )
+        .unwrap();
+        let items = [
+            disc(Platform::Wii, game("RMCP01")),
+            disc(Platform::Wii, game("RMCP01")),
+            disc(Platform::GameCube, game("GZLE01")),
+        ];
+        assert_eq!(
+            wanted(dir.path(), &items),
+            vec![Art::Disc(ww), Art::Disc(mkwii)]
+        );
+
+        // in the language of the game's region, else in English
+        let urls = covers::cover_urls(
+            "RMCD01".parse().unwrap(),
+            CoverType::Cover3D,
+            PreferredLanguage::English,
+        );
+        assert_eq!(
+            urls,
+            (
+                "https://art.gametdb.com/wii/cover3D/DE/RMCD01.png".to_string(),
+                Some("https://art.gametdb.com/wii/cover3D/EN/RMCD01.png".to_string())
+            )
+        );
+    }
+
+    #[test]
+    fn a_disc_s_cover_falls_back_to_english_and_is_kept_as_it_is() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("covers/RMCD01.png");
+        let cover = png(176, 248);
+        let get = |url: &str| Ok((url == "en").then(|| cover.clone()));
+
+        assert_eq!(
+            fetch_as_is(&path, "de", Some("en".into()), get).unwrap(),
+            Fetched::Kept(path.clone())
+        );
+        assert_eq!(fs::read(&path).unwrap(), cover);
+
+        // neither: noted, not asked again for a month
+        let other = dir.path().join("covers/RMCF01.png");
+        assert_eq!(
+            fetch_as_is(&other, "fr", Some("en".into()), |_| Ok(None)).unwrap(),
+            Fetched::Missing
+        );
+        assert!(missing_marker(&other).exists());
+        assert_eq!(
+            fetch_as_is(&other, "fr", None, |_| Ok(Some(png(8, 8)))).unwrap(),
+            Fetched::Missing
+        );
+
+        // no network: nothing noted; an error page isn't kept
+        let third = dir.path().join("covers/RMCE01.png");
+        assert!(fetch_as_is(&third, "en", None, |_| bail!("offline")).is_err());
+        assert!(fetch_as_is(&third, "en", None, |_| Ok(Some(b"<html>".to_vec()))).is_err());
+        assert!(!third.exists() && !missing_marker(&third).exists());
     }
 }

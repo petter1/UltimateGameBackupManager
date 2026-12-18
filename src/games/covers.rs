@@ -58,25 +58,44 @@ fn lang_str(game_id: GameID, preferred: PreferredLanguage) -> &'static str {
     }
 }
 
+/// Where a game's cover is kept in `dir` (`<game ID>.png`); the drive's games and the library's
+/// discs share the covers in the data folder's `covers`
+#[must_use]
+pub fn cover_path(dir: &Path, game_id: GameID) -> PathBuf {
+    dir.join(game_id.as_str()).with_added_extension("png")
+}
+
+/// A game's cover on GameTDB in the language of its region, and the English one to fall back to
+/// (`None` when the first is English already)
+#[must_use]
+pub fn cover_urls(
+    game_id: GameID,
+    cover_type: CoverType,
+    preferred_language: PreferredLanguage,
+) -> (String, Option<String>) {
+    let url = |lang: &str| format!("https://art.gametdb.com/wii/{cover_type}/{lang}/{game_id}.png");
+    match lang_str(game_id, preferred_language) {
+        "EN" => (url("EN"), None),
+        lang => (url(lang), Some(url("EN"))),
+    }
+}
+
 pub async fn download_cover(
     game_id: GameID,
     cover_type: CoverType,
     dir: &Path,
     preferred_language: PreferredLanguage,
 ) -> Result<bool> {
-    let cover_path = dir.join(game_id.as_str()).with_added_extension("png");
+    let cover_path = cover_path(dir, game_id);
     if cover_path.exists() {
         return Ok(false);
     }
 
-    let lang_str = lang_str(game_id, preferred_language);
-    let cover_url = format!("https://art.gametdb.com/wii/{cover_type}/{lang_str}/{game_id}.png");
-
-    if lang_str == "EN" {
-        download_file(&cover_url, &cover_path).await?;
-    } else {
-        let fallback = format!("https://art.gametdb.com/wii/{cover_type}/EN/{game_id}.png");
-        download_file_with_fallback(&cover_url, &cover_path, &fallback).await?;
+    match cover_urls(game_id, cover_type, preferred_language) {
+        (url, None) => download_file(&url, &cover_path).await?,
+        (url, Some(fallback)) => {
+            download_file_with_fallback(&url, &cover_path, &fallback).await?;
+        }
     }
 
     Ok(true)

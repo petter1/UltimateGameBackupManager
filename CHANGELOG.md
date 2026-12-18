@@ -87,6 +87,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ID and the size on two lines, so all cards are the same height.
 - 📦 The box art of the older consoles' games is shown as a box seen at an angle, like the Wii
   and GameCube covers: turned from the flat picture when the library loads, nothing more kept.
+- 🖼️ Wii and GameCube discs in the library show the same cover as the games on the drive,
+  from GameTDB by game ID, kept once for both.
+- 🩹 An outage of libretro's thumbnail server no longer marks every box art as missing for a
+  month: the next scan asks again, and the discs' covers from GameTDB load all the same.
 
 ## [v6.1.9] - 2026-10-21
 
