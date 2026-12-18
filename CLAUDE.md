@@ -47,9 +47,9 @@ every branch starts from the latest state:
 
 Handover between sessions; the session that changes the state updates this section. New sessions
 start from `main` and only see what is there, so the update goes to `main` in its own small
-`docs/` pull request (merged right away), not only in the feature branch. As of 2026-12-17:
+`docs/` pull request (merged right away), not only in the feature branch. As of 2026-12-18:
 
-- **Open pull requests and what they are based on** (2026-12-17; update it with the bullets
+- **Open pull requests and what they are based on** (2026-12-18; update it with the bullets
   below). A pull request on another one's branch is retargeted to `main` once that one is merged:
 
   ```mermaid
@@ -61,6 +61,7 @@ start from `main` and only see what is there, so the update goes to `main` in it
     p22["#22 M1a+ · notifications"] --> main
     p83["#83 M2 · disc covers"] --> main
     p88["#88 M2 · title screens, logos"] --> p83
+    p91["#91 M2 · discs in archives"] --> p88
     p74["#74 M2 · RAR/7z helper"] --> main
   ```
 
@@ -78,8 +79,10 @@ start from `main` and only see what is there, so the update goes to `main` in it
 - **CI runs again since 2026-11-30** (the Actions minutes were gone 2026-11-13 to 11-30). The
   macOS job often finds no runner: it ends "cancelled" with no step run ("The job was not
   acquired by Runner … capacity constraints"). That isn't a failure of the code: rerun it with
-  `gh run rerun <run id> --failed --repo petter1/UltimateGameBackupManager`, as often as needed
-  (needed for #66, #67 and #69 on 2026-11-30). Documentation-only pull requests may still be
+  `gh run rerun <run id> --failed --repo petter1/UltimateGameBackupManager` (cloud sessions:
+  `gh api -X POST repos/petter1/UltimateGameBackupManager/actions/runs/<run id>/rerun-failed-jobs`),
+  as often as needed (needed for #66, #67 and #69 on 2026-11-30; on the night of 2026-12-17/18
+  five tries over six hours before a runner came). Documentation-only pull requests may still be
   merged without CI (`--admin`); code waits for CI.
 - **CI runs again** (2026-11-10 morning, all three systems; the macOS runners were missing on
   2026-11-09 evening). Merged 2026-11-10: #45 and #47 (documentation, the comparison with
@@ -160,11 +163,12 @@ start from `main` and only see what is there, so the update goes to `main` in it
 - **Next on the Mac, in this order**: #13, #22, #11 and then #49 (3DS), #41 on WiiGames with
   real discs (optional), the long sleep test for #7, item 3 of "Waiting for the Mac", and #74's
   macOS release package (item 11 on its branch). On the Linux computer: #83 (filter Wii and
-  GameCube in the library), then #88 (GBA, "Info"). Each one
+  GameCube in the library), then #88 (GBA, "Info"), then #91 (a scan: Wii and GameCube
+  archives with a game ID, name and cover). Each one
   that works is merged by Claude after a quick review, without asking (see "Merging" below).
-  Every open pull request's branch has `main` of 2026-12-17 merged in (#49 through #11's, #88
-  through #83's), by "Update branch" on GitHub; #83 got it with `git merge -s ours`, as `main`
-  after #71's squash had the same tree as #71's last commit, which #83 held.
+  Every open pull request's branch has `main` of 2026-12-18 (with #90) merged in, by "Update
+  branch" on GitHub, the stacked ones after the one below (#49 after #11, #88 after #83, #91
+  after #88); CI green on all eight.
 - **M2b** (#26): "Hash mismatch" explains a missing update partition (#38), both discs hashed
   (#46); nod's H0–H3 validation fails on WBFS as it is (see the roadmap).
 - **Trying the app in its window on the Mac**: a debug build copied under a name with
@@ -229,12 +233,27 @@ start from `main` and only see what is there, so the update goes to `main` in it
   when it opens; `artwork.rs` fetches any `Thumbnail` kind. Not seen in the window (the cloud
   can't reach libretro's thumbnails): the maintainer looks at it on the Linux computer (GBA,
   "Info"), then a test log entry.
-- **Next in the cloud** (no Mac needed): in M2, discs inside RAR/7z, whose game ID isn't read
-  (see "Twelfth pull request" in the roadmap), on top of #88 while #83 and #88 are open. Anything on the 3DS side (vcinject Link 14) waits for the
-  maintainer's decision.
+- **Discs in archives: the draft #91** (`claude/m2-archived-discs`, on top of #88; retarget
+  after #83 and #88): a zip, RAR or 7z with one Wii or GameCube disc (or the discs of one game)
+  takes the disc's game ID, so GameTDB's name, the Redump release and the cover; only the first
+  4 MiB of the disc are unpacked (`sevenzip::read_start`), release folders of RAR parts are read
+  from their first part, `library-archives.json` entries carry a `version` (older ones are
+  looked into again). Tried only in the tests; the maintainer scans gamestation on the Linux
+  computer, then a test log entry ("Thirteenth pull request" in the roadmap). #74 reads archives
+  through `archives::list`/`read` (its helper and `sevenz.rs`, 7-Zip only as fallback):
+  whichever of #74 and #91 is merged second adds a `read_start` there, so a disc's start is
+  read without 7-Zip too.
+- **Documentation with diagrams, merged 2026-12-18 (#90)**: `docs/LIBRARY.md` (a library scan
+  from start to window, the walk, reading an item, the data folder's files), CI and stacked
+  pull requests in `docs/GIT_WORKFLOW.md`; on #74's branch, BUILDING.md shows what each release
+  package holds and how the app reads archives. Update them when that code changes.
+- **Next in the cloud** (no Mac needed), in M2: copying a disc in an archive to the drive
+  (unpack, then import; "Still open" of the thirteenth pull request), or the other platforms'
+  databases, or `unar`/`lsar` when 7-Zip is missing. Anything on the 3DS side (vcinject Link
+  14) waits for the maintainer's decision.
 - **Branches**: GitHub deletes a pull request's branch when it is merged (seen 2026-11-13).
   Left besides `main`: the branches of the open pull requests (#11, #13, #22, #49, #74,
-  #83, #88). A session on
+  #83, #88, #91). A session on
   the maintainer's Linux computer can delete a remote branch (`git push origin --delete`) when
   the maintainer asks for it. The local `feature/task-manager` on the Mac
   goes once #11 is merged. A clone in a cloud session is shallow (50 commits): `git fetch
