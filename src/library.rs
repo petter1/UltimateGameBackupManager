@@ -10,7 +10,11 @@ use crate::{
 use iced::widget::image;
 use smol::{Timer, future::FutureExt};
 pub mod artwork;
+
+mod archives;
 mod box3d;
+mod rar;
+mod sevenz;
 mod sevenzip;
 
 use std::{
@@ -638,6 +642,16 @@ fn is_zip(path: &Path) -> bool {
         .is_some_and(|ext| ext.eq_ignore_ascii_case("zip"))
 }
 
+/// Whether a file is a zip: by its name, or by its first bytes for a zip under a ROM's name
+/// ("game.gba"), which the zip crate reads, not 7-Zip
+fn holds_zip(path: &Path) -> bool {
+    let mut magic = [0; 4];
+    is_zip(path)
+        || File::open(path)
+            .and_then(|mut file| file.read_exact(&mut magic))
+            .is_ok_and(|()| magic == *b"PK\x03\x04")
+}
+
 /// Whether a RAR file is the second or a later part of a release ("x.part02.rar")
 fn is_later_part(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
@@ -683,8 +697,8 @@ fn peek(path: &Path, known: &Known) -> Option<Contents> {
         return Some(peeked.contents.clone());
     }
 
-    let entries = sevenzip::list(path)?;
-    let files: Vec<&sevenzip::Entry> = entries.iter().filter(|e| !e.is_dir).collect();
+    let entries = archives::list(path)?;
+    let files: Vec<&archives::Entry> = entries.iter().filter(|e| !e.is_dir).collect();
 
     let mut roms = files.iter().filter(|e| {
         let name = e.slash_path();
@@ -709,7 +723,7 @@ fn peek(path: &Path, known: &Known) -> Option<Contents> {
         .take(MAX_TITLES_IN_ARCHIVE)
         .map(|e| e.path.as_str())
         .collect();
-    let titles = sevenzip::read(path, &metas, 4 * 1024 * 1024)
+    let titles = archives::read(path, &metas, 4 * 1024 * 1024)
         .map(|data| titles_in_meta_xml(&data))
         .unwrap_or_default();
 
@@ -825,8 +839,8 @@ fn read_rom(path: &Path, member: Option<&str>) -> Option<Vec<u8>> {
         None => {
             File::open(path).ok()?.read_to_end(&mut data).ok()?;
         }
-        Some(member) if !is_zip(path) => {
-            data = sevenzip::read(path, &[member], MAX_ROM_SIZE)?;
+        Some(member) if !holds_zip(path) => {
+            data = archives::read(path, &[member], MAX_ROM_SIZE)?;
         }
         Some(member) => {
             let mut archive = zip::ZipArchive::new(BufReader::new(File::open(path).ok()?)).ok()?;

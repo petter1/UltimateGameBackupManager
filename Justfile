@@ -19,10 +19,17 @@ _build-linux target arch:
     mkdir -p out
     cp target/{{target}}/release/UltimateGameBackupManager out/UltimateGameBackupManager-linux-{{arch}}
 
+# the RAR helper (LICENSES/UnRAR-exception.md); not for i686: the build image has no 32-bit copy of
+# the devtoolset's libstdc++_nonshared, which its libstdc++ needs (the AppImage reads RAR through 7-Zip)
 [linux]
-build-linux-x86_64: (_build-linux "x86_64-unknown-linux-gnu" "x86_64")
+_build-linux-unrar target arch:
+    cargo build-dist-unrar --target {{target}}
+    cp target/{{target}}/release/ugbm-unrar out/ugbm-unrar-linux-{{arch}}
+
 [linux]
-build-linux-aarch64: (_build-linux "aarch64-unknown-linux-gnu" "aarch64")
+build-linux-x86_64: (_build-linux "x86_64-unknown-linux-gnu" "x86_64") (_build-linux-unrar "x86_64-unknown-linux-gnu" "x86_64")
+[linux]
+build-linux-aarch64: (_build-linux "aarch64-unknown-linux-gnu" "aarch64") (_build-linux-unrar "aarch64-unknown-linux-gnu" "aarch64")
 [linux]
 build-linux-i686: (_build-linux "i686-unknown-linux-gnu" "i686")
 
@@ -30,6 +37,10 @@ build-linux-i686: (_build-linux "i686-unknown-linux-gnu" "i686")
 _package-linux $ARCH:
     cp -rP package/linux/AppDir UltimateGameBackupManager.AppDir
     install -Dm0755 out/UltimateGameBackupManager-linux-{{ARCH}} UltimateGameBackupManager.AppDir/usr/bin/UltimateGameBackupManager
+    # the RAR helper, next to the app, where it was built (LICENSES/UnRAR-exception.md)
+    if [ -f out/ugbm-unrar-linux-{{ARCH}} ]; then install -Dm0755 out/ugbm-unrar-linux-{{ARCH}} UltimateGameBackupManager.AppDir/usr/bin/ugbm-unrar; fi
+    mkdir -p UltimateGameBackupManager.AppDir/usr/share/doc/UltimateGameBackupManager
+    cp -r LICENSES UltimateGameBackupManager.AppDir/usr/share/doc/UltimateGameBackupManager/LICENSES
 
     mkdir -p dist && cd dist && appimagetool \
         --comp zstd --mksquashfs-opt -Xcompression-level --mksquashfs-opt 19 \
@@ -54,23 +65,39 @@ _build-windows target arch variant:
     New-Item -ItemType Directory -Force -Path out | Out-Null
     Copy-Item -Path target\{{target}}\release\UltimateGameBackupManager.exe -Destination out\UltimateGameBackupManager-windows-{{arch}}.exe
 
+# the RAR helper (LICENSES/UnRAR-exception.md); not for 32-bit Windows: unrar_sys declares
+# UnRAR's __stdcall functions and callbacks as extern "C", which only 64-bit Windows forgives
 [windows]
-build-windows-x64: (_build-windows "x86_64-win7-windows-msvc" "x64" "modern")
+_build-windows-unrar target arch:
+    cargo build-dist-unrar --target {{target}}
+    Copy-Item -Path target\{{target}}\release\ugbm-unrar.exe -Destination out\ugbm-unrar-windows-{{arch}}.exe
+
 [windows]
-build-windows-arm64: (_build-windows "aarch64-pc-windows-msvc" "arm64" "modern")
+build-windows-x64: (_build-windows "x86_64-win7-windows-msvc" "x64" "modern") (_build-windows-unrar "x86_64-win7-windows-msvc" "x64")
+[windows]
+build-windows-arm64: (_build-windows "aarch64-pc-windows-msvc" "arm64" "modern") (_build-windows-unrar "aarch64-pc-windows-msvc" "arm64")
 [windows]
 build-windows-x86: (_build-windows "i686-win7-windows-msvc" "x86" "legacy")
 
-# just a copy
+# the .exe alone (RAR then needs 7-Zip)
 [windows]
 _package-windows arch:
     New-Item -ItemType Directory -Force -Path dist | Out-Null
     Copy-Item -Path "out\UltimateGameBackupManager-windows-{{arch}}.exe" -Destination "dist\UltimateGameBackupManager-{{version_name}}-windows-{{arch}}.exe"
 
+# and a .zip with the RAR helper next to it (LICENSES/UnRAR-exception.md)
 [windows]
-package-windows-x64: (_package-windows "x64")
+_package-windows-zip arch:
+    New-Item -ItemType Directory -Force -Path zip | Out-Null
+    Copy-Item -Path "out\UltimateGameBackupManager-windows-{{arch}}.exe" -Destination "zip\UltimateGameBackupManager.exe"
+    Copy-Item -Path "out\ugbm-unrar-windows-{{arch}}.exe" -Destination "zip\ugbm-unrar.exe"
+    Copy-Item -Path "LICENSES" -Destination "zip\LICENSES" -Recurse
+    Compress-Archive -Force -Path "zip\*" -DestinationPath "dist\UltimateGameBackupManager-{{version_name}}-windows-{{arch}}.zip"
+
 [windows]
-package-windows-arm64: (_package-windows "arm64")
+package-windows-x64: (_package-windows "x64") (_package-windows-zip "x64")
+[windows]
+package-windows-arm64: (_package-windows "arm64") (_package-windows-zip "arm64")
 [windows]
 package-windows-x86: (_package-windows "x86")
 
@@ -80,8 +107,10 @@ package-windows-x86: (_package-windows "x86")
 [macos]
 _build-macos target arch $MACOSX_DEPLOYMENT_TARGET:
     cargo build-dist-macos --target {{target}}
+    cargo build-dist-unrar --target {{target}}
     mkdir -p out
     cp target/{{target}}/release/UltimateGameBackupManager out/UltimateGameBackupManager-macos-{{arch}}
+    cp target/{{target}}/release/ugbm-unrar out/ugbm-unrar-macos-{{arch}}
 
 [macos]
 build-macos-x86_64: (_build-macos "x86_64-apple-darwin" "x86_64" "10.12")
@@ -99,6 +128,11 @@ package-macos-universal:
     # Build the fat binary
     lipo -create out/UltimateGameBackupManager-macos-x86_64 out/UltimateGameBackupManager-macos-arm64 -output UltimateGameBackupManager.app/Contents/MacOS/UltimateGameBackupManager
     chmod +x UltimateGameBackupManager.app/Contents/MacOS/UltimateGameBackupManager
+
+    # The RAR helper, next to the app's binary (LICENSES/UnRAR-exception.md)
+    lipo -create out/ugbm-unrar-macos-x86_64 out/ugbm-unrar-macos-arm64 -output UltimateGameBackupManager.app/Contents/MacOS/ugbm-unrar
+    chmod +x UltimateGameBackupManager.app/Contents/MacOS/ugbm-unrar
+    cp -r LICENSES UltimateGameBackupManager.app/Contents/Resources/LICENSES
 
     # Sign the .app bundle
     codesign --force --deep -s - UltimateGameBackupManager.app
