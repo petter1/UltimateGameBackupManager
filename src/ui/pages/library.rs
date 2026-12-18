@@ -4,6 +4,7 @@
 use crate::util::size::size_str;
 use crate::{
     config::{ViewAs, ui::view_as::view_as},
+    consoles::QrInstallOf,
     library::{ItemId, ItemKind, LibraryItem, Platform, RomInfo},
     link::protocol::Console,
     message::Message,
@@ -311,6 +312,13 @@ fn buttons<'a>(
                 })),
             ));
         }
+        buttons.push(button(
+            Icon::QrCode,
+            "Install with FBI on a 3DS without vcinject Link: QR code",
+            Some(Box::new(|| {
+                Message::ShowQrInstall(QrInstallOf::Cia(item.path.clone()))
+            })),
+        ));
     }
     buttons
 }
